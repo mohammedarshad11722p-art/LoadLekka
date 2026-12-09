@@ -33,8 +33,8 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 | 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Completed |
 | 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Completed |
 | 4A. Implement owner filters, load review, editable details and review status | 3B | Completed |
-| 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Testing |
-| 5A. Integrate post-save speech processing, field suggestions, retry and manual review | 3B and 4A | Pending |
+| 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Completed |
+| 5A. Integrate post-save speech processing, field suggestions, retry and manual review | 3B and 4A | Testing |
 | 6A. Verify permission boundaries, concurrent retries, date arithmetic, failure handling and responsive UI | 4B and 5A | Pending |
 | 6B. Verify physical Android Chrome over HTTPS and a redeploy with an existing record and media | 6A and owner device | Pending |
 | 7A. Practice pulling, committing and pushing a small update and verify automatic redeploy | 6B | Pending |

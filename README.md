@@ -61,3 +61,9 @@ Sign in as owner, select a tractor and optional inclusive IST load dates, and ap
 ### Owner finances
 
 Sign in as owner and open the load register. Under each load review, use **Load finances** to set its agreed charge, record a customer receipt or pay the driver for that load. Record fuel separately by tractor below the register. Load balances include all receipts. Register totals use the load date for charges and balances and the transaction date for receipts and expenses. Amounts are entered in INR and stored as integer paise.
+
+### Kannada voice notes
+
+With speech disabled, drivers can still save recordings and owners can play them and enter reviews manually. With the optional Google integration configured, a new submission starts processing after the load is saved. Refresh the owner register to see the Kannada transcript and English translation. Use a suggested field value to copy it into the review, edit it, then save. Use **Process voice note** on older recordings or failed attempts. A translation retry reuses the saved transcript.
+
+Enabling the integration sends the recording to Google Cloud Speech-to-Text and the transcript to Cloud Translation. Both can incur usage charges. To opt in, configure both APIs for your project, grant the service account permission to recognize audio and translate text, store its credentials privately in GOOGLE_CREDENTIALS_JSON, and set SPEECH_PROVIDER to google. Verify the selected recognition region and model support Kannada and your recorded audio format. Leave SPEECH_PROVIDER disabled for local testing without cloud charges.
