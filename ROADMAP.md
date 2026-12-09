@@ -58,3 +58,7 @@ Statuses are Pending, In Progress, Testing, Completed and Blocked. Each mileston
 ## Phase 3A verification
 
 The owner verified local sign-in, driver account creation and tractor assignment on the Mac. The owner verified hosted sign-in and assignments after PR #2 deployed.
+
+## Safari playback verification
+
+Local Safari playback passed on the Mac after adding byte-range support. Verification of the original hosted recording is pending redeployment.

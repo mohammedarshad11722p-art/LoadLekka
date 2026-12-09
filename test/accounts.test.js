@@ -14,15 +14,15 @@ test('sessions and driver assignment boundaries survive reopening the database',
   Object.assign(process.env, { DATA_DIR: dir, OWNER_USERNAME: 'owner', OWNER_PASSWORD: password,
     TURSO_DATABASE_URL: '', RENDER: '', COOKIE_SECURE: 'false' })
   let handler = await createAccountsHandler()
-  async function call(path, data, cookie) {
+  async function call(path, data, cookie, range) {
     const multipart = data instanceof FormData && new Response(data)
     const bytes = multipart ? Buffer.from(await multipart.arrayBuffer()) : Buffer.from(JSON.stringify(data || {}))
     const req = Readable.from(data ? [bytes] : [])
     Object.assign(req, { url: '/api/' + path, method: data ? 'POST' : 'GET',
-      socket: { remoteAddress: 'localhost' }, headers: { 'content-type': multipart ? multipart.headers.get('content-type') : 'application/json', cookie } })
+      socket: { remoteAddress: 'localhost' }, headers: { range, 'content-type': multipart ? multipart.headers.get('content-type') : 'application/json', cookie } })
     const result = {}
     await handler(req, { setHeader(k, v) { if (k === 'Set-Cookie') result.cookie = v.split(';')[0] },
-      writeHead(status) { result.status = status }, end(body) { result.data = Buffer.isBuffer(body) ? body : JSON.parse(body) } })
+      writeHead(status, headers) { result.status = status; result.headers = headers }, end(body) { result.data = body === undefined || Buffer.isBuffer(body) ? body : JSON.parse(body) } })
     return result
   }
   assert.equal((await call('me')).status, 401)
@@ -81,6 +81,16 @@ test('sessions and driver assignment boundaries survive reopening the database',
     assert.equal((await call(path, null, two)).status, 404)
     assert.equal((await call(path)).status, 401)
   }
+  const audioPath = 'loads/' + recent[0].id + '/audio'
+  const probe = await call(audioPath, null, owner, 'bytes=0-1')
+  assert.equal(probe.status, 206)
+  assert.equal(probe.headers['Content-Range'], 'bytes 0-1/' + sound.length)
+  assert.equal(probe.headers['Content-Length'], 2)
+  assert.deepEqual(probe.data, sound.subarray(0, 2))
+  assert.deepEqual((await call(audioPath, null, one, 'bytes=2-')).data, sound.subarray(2))
+  assert.deepEqual((await call(audioPath, null, owner, 'bytes=-3')).data, sound.subarray(-3))
+  assert.equal((await call(audioPath, null, owner, 'bytes=9999-')).status, 416)
+  assert.equal((await call(audioPath, null, two, 'bytes=0-1')).status, 404)
   await setup({ action: 'unassign', ...link })
   assert.deepEqual((await call('driver', null, one)).data.tractors, [])
   await call('logout', {}, one)

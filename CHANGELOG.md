@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support byte-range requests when playing saved voice notes in Safari.
+
 - Add the initial Node.js service, health endpoint, automated smoke test and GitHub Actions checks.
 - Document the phased implementation and local and hosted foundation verification.
 - Add Kannada-first mobile layouts and a load register preview.
