@@ -36,6 +36,37 @@ function field(label, control) {
   el.append(control)
   return el
 }
+function reviewForm(load) {
+  const form = node('form')
+  for (const [name, label] of [
+    ['customer', t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name')], ['material', t('ಸಾಮಗ್ರಿ','Material')],
+    ['quantity', t('ಪ್ರಮಾಣ','Quantity')], ['summary', t('ಸಾರಾಂಶ','Summary')]
+  ]) {
+    const control = node(name === 'summary' ? 'textarea' : 'input')
+    control.name = name
+    control.maxLength = name === 'summary' ? 1200 : 200
+    control.value = load[name] || ''
+    form.append(field(label, control))
+  }
+  const reviewed = input('reviewed', 'checkbox')
+  reviewed.required = false
+  reviewed.checked = Boolean(load.reviewed)
+  const submit = node('button', t('ವಿವರಗಳನ್ನು ಉಳಿಸಿ','Save review'))
+  const message = node('p', reviewed.checked ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ','Reviewed') : t('ಪರಿಶೀಲನೆ ಬಾಕಿ','Awaiting review'))
+  message.setAttribute('role','status')
+  form.append(field(t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ','Mark reviewed'), reviewed), submit, message)
+  form.onsubmit = async event => {
+    event.preventDefault()
+    submit.disabled = true
+    const data = { ...Object.fromEntries(new FormData(form)), reviewed: reviewed.checked, version: load.version }
+    try {
+      const saved = await api('loads/' + load.id + '/review', data)
+      load.version = saved.version
+      message.textContent = data.reviewed ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ · ಉಳಿಸಲಾಗಿದೆ','Reviewed · saved') : t('ವಿವರಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ','Details saved')
+    } catch (e) { message.textContent = e.message } finally { submit.disabled = false }
+  }
+  return form
+}
 async function dashboard(user, notice = '') {
   const owner = user.role === 'owner'
   const data = await api(owner ? 'owner/setup' : 'driver')
@@ -65,7 +96,30 @@ async function dashboard(user, notice = '') {
   if (!manage) {
     link.target = '_blank'
     link.rel = 'noopener'
-    main.append(link, recentLoads(await api('loads'), node, t))
+    const filters = node('form')
+    filters.className = 'filters'
+    const tractorFilter = select('tractor', data.tractors, t('ಎಲ್ಲಾ ಟ್ರ್ಯಾಕ್ಟರ್‌ಗಳು','All tractors'))
+    tractorFilter.required = false
+    const from = input('from', 'date')
+    const to = input('to', 'date')
+    from.required = to.required = false
+    const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply filters'))
+    filters.append(field(tractor, tractorFilter), field(t('ಆರಂಭದ ದಿನಾಂಕ (IST)','From load date (IST)'), from),
+      field(t('ಕೊನೆಯ ದಿನಾಂಕ (IST)','To load date (IST)'), to), apply)
+    const register = node('div')
+    main.append(link, filters, register)
+    async function refresh() {
+      const params = new URLSearchParams(new FormData(filters))
+      const records = await api('loads/register?' + params)
+      register.replaceChildren(recentLoads(records, node, t, reviewForm))
+    }
+    filters.onsubmit = async event => {
+      event.preventDefault()
+      apply.disabled = true
+      try { await refresh(); status.textContent = '' } catch (e) { status.textContent = e.message }
+      finally { apply.disabled = false }
+    }
+    await refresh()
     return
   }
   link.onclick = event => { event.preventDefault(); location.hash = ''; location.reload() }

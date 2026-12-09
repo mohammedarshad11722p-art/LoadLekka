@@ -53,3 +53,7 @@ Before merging the accounts PR, provision the planned free Turso database and co
 ## Driver load capture
 
 Sign in as an assigned driver on localhost or HTTPS. Choose a tractor, select Add load and take a camera photo. Confirm the GPS and IST stamp, or retry location or continue with Location unavailable. Confirm the photo, record up to 45 seconds in Kannada, stop and play back the recording. Submit and wait for the saved load number. Keep the page open during upload retries. Recent loads include protected photos, recordings and capture and receipt times. On Android Chrome grant camera and microphone permission. Test denied GPS separately. Owners can also inspect the recent loads.
+
+## Owner review
+
+Sign in as owner, select a tractor and optional inclusive IST load dates, and apply the filters. Edit customer, material, quantity and summary below the recording. Select Mark reviewed and Save review. Blank details are allowed. Refresh to verify the saved review.

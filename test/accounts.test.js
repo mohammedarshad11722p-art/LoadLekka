@@ -59,6 +59,21 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(recent[0].latitude, null)
   assert.notEqual(recent[0].captured_at, recent[0].received_at)
   assert.deepEqual((await call('loads', null, two)).data, [])
+  const register = 'loads/register'
+  const reviewPath = 'loads/' + recent[0].id + '/review'
+  const draft = { customer: 'Ravi', material: 'Sand', quantity: '', summary: 'Morning delivery', reviewed: true, version: 0 }
+  assert.equal((await call(register, null, one)).status, 403)
+  assert.equal((await call(reviewPath, draft, one)).status, 403)
+  assert.deepEqual((await call(register + '?to=2026-01-01', null, owner)).data, [])
+  assert.deepEqual((await call(register + '?tractor=9999', null, owner)).data, [])
+  assert.equal((await call(reviewPath, draft, owner)).data.version, 1)
+  assert.equal((await call(reviewPath, draft, owner)).status, 409)
+  handler = await createAccountsHandler()
+  const [reviewed] = (await call(register + '?from=2026-01-02&to=2026-01-02&tractor=' + link.tractor, null, owner)).data
+  assert.equal(reviewed.summary, draft.summary)
+  assert.equal(reviewed.quantity, null)
+  assert.equal(reviewed.reviewed, 1)
+  assert.equal((await call(reviewPath, { ...draft, version: 1, reviewed: false }, owner)).data.version, 2)
   for (const [kind, bytes] of [['photo', jpeg], ['audio', sound]]) {
     const path = 'loads/' + recent[0].id + '/' + kind
     assert.deepEqual((await call(path, null, owner)).data, bytes)
