@@ -1,8 +1,8 @@
 const localTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) + ' IST'
 
-export function recentLoads(records, node, t) {
+export function recentLoads(records, node, t, reviewForm) {
   const list = node('section')
-  list.append(node('h2', t('ಇತ್ತೀಚಿನ ಲೋಡ್‌ಗಳು','Recent loads')))
+  list.append(node('h2', reviewForm ? t('ಲೋಡ್ ದಾಖಲೆ','Load register') : t('ಇತ್ತೀಚಿನ ಲೋಡ್‌ಗಳು','Recent loads')))
   if (!records.length) list.append(node('p', t('ಇನ್ನೂ ಲೋಡ್‌ಗಳಿಲ್ಲ.','No loads yet.')))
   for (const load of records) {
     const details = node('article')
@@ -21,6 +21,7 @@ export function recentLoads(records, node, t) {
     const location = load.latitude === null ? 'Location unavailable' :
       load.latitude + ', ' + load.longitude + ' ±' + Math.round(load.accuracy) + ' m'
     details.append(img, node('p', location), node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
+    if (reviewForm) details.append(reviewForm(load))
     list.append(details)
   }
   return list
