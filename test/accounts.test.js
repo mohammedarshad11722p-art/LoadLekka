@@ -59,6 +59,25 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(recent[0].latitude, null)
   assert.notEqual(recent[0].captured_at, recent[0].received_at)
   assert.deepEqual((await call('loads', null, two)).data, [])
+  const finance = data => call('owner/finance', data, owner)
+  const load = recent[0].id
+  const receipt = { kind:'receipt', load, amount:'500', day:'2026-01-04', request_id:randomUUID() }
+  assert.equal((await call('owner/finance', receipt, one)).status, 403)
+  assert.equal((await finance({kind:'charge', load, amount:'2000'})).status, 200)
+  assert.equal((await finance(receipt)).status, 200)
+  assert.equal((await finance(receipt)).status, 200)
+  for (const kind of ['fuel','payout']) {
+    assert.equal((await finance({...link, load:kind === 'payout' ? load : null, kind, amount:'12.50', day:receipt.day, request_id:randomUUID()})).status, 200)
+  }
+  assert.equal((await finance({...receipt, kind:'fuel'})).status, 400)
+  assert.equal((await finance({...receipt, kind:'payout', load:null, ...link})).status, 400)
+  assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.history.length, 2)
+  assert.deepEqual((await finance()).data.totals, {charge:200000,receipt:50000,payout:1250,fuel:1250,outstanding:150000,overpayment:0})
+  assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.totals.receipt, 0)
+  await finance({...receipt, amount:'1500', request_id:randomUUID()})
+  assert.equal((await finance()).data.loads[0].outstanding, 0)
+  await finance({...receipt, amount:'0.50', request_id:randomUUID()})
+  assert.equal((await finance()).data.loads[0].overpayment, 50)
   const register = 'loads/register'
   const reviewPath = 'loads/' + recent[0].id + '/review'
   const draft = { customer: 'Ravi', material: 'Sand', quantity: '', summary: 'Morning delivery', reviewed: true, version: 0 }

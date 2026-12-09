@@ -32,8 +32,8 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 | 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Completed |
 | 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Completed |
 | 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Completed |
-| 4A. Implement owner filters, load review, editable details and review status | 3B | Testing |
-| 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Pending |
+| 4A. Implement owner filters, load review, editable details and review status | 3B | Completed |
+| 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Testing |
 | 5A. Integrate post-save speech processing, field suggestions, retry and manual review | 3B and 4A | Pending |
 | 6A. Verify permission boundaries, concurrent retries, date arithmetic, failure handling and responsive UI | 4B and 5A | Pending |
 | 6B. Verify physical Android Chrome over HTTPS and a redeploy with an existing record and media | 6A and owner device | Pending |
@@ -51,7 +51,7 @@ Statuses are Pending, In Progress, Testing, Completed and Blocked. Each mileston
 
 - On Android Chrome over HTTPS, a driver signs in, selects an assigned tractor where needed, captures a GPS and time stamped photo, records Kannada audio and receives server confirmation. Denied GPS shows Location unavailable. A failed upload retains the form and retry yields one record.
 - The owner selects a tractor, filters the register, reviews the photo and audio, edits suggested details and marks the load reviewed. Speech failure leaves media playable and supports retry. Drivers cannot access other drivers' records or media or owner finance endpoints.
-- A ₹2,000 charge and ₹500 receipt leave ₹1,500 outstanding. A second ₹1,500 receipt marks it Paid. Overpayments are identified independently. Payouts and fuel do not change the customer balance. Unlinked fuel and driver payouts are supported.
+- A ₹2,000 charge and ₹500 receipt leave ₹1,500 outstanding. A second ₹1,500 receipt marks it Paid. Overpayments are identified independently. Payouts and fuel do not change the customer balance. Fuel is entered separately by tractor. Driver payouts are entered on individual loads.
 - Charges and outstanding use load date. Receipts, payouts and fuel use transaction date. Reports use INR and Asia/Kolkata.
 - The local project remains editable. The owner performs Git and deployment steps. Existing loads and private media survive a verified redeploy.
 
@@ -61,4 +61,4 @@ The owner verified local sign-in, driver account creation and tractor assignment
 
 ## Safari playback verification
 
-Local Safari playback passed on the Mac after adding byte-range support. Verification of the original hosted recording is pending redeployment.
+Local Safari playback passed on the Mac after adding byte-range support. The owner confirmed the original hosted recording played in Safari after redeployment.

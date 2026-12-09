@@ -57,3 +57,7 @@ Sign in as an assigned driver on localhost or HTTPS. Choose a tractor, select Ad
 ## Owner review
 
 Sign in as owner, select a tractor and optional inclusive IST load dates, and apply the filters. Edit customer, material, quantity and summary below the recording. Select Mark reviewed and Save review. Blank details are allowed. Refresh to verify the saved review.
+
+### Owner finances
+
+Sign in as owner and open the load register. Under each load review, use **Load finances** to set its agreed charge, record a customer receipt or pay the driver for that load. Record fuel separately by tractor below the register. Load balances include all receipts. Register totals use the load date for charges and balances and the transaction date for receipts and expenses. Amounts are entered in INR and stored as integer paise.

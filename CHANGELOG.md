@@ -10,3 +10,6 @@
 - Enable account sign-in, sessions, driver accounts and tractor assignment management.
 - Add stamped driver photos, Kannada voice notes, retry-safe submissions and authenticated recent load media.
 - Add the owner register with tractor and capture-date filters, editable load details and saved review status.
+
+- Added bilingual owner finances with per-load charges, receipt history, balances, overpayments, payouts, fuel and date filters.
+- Moved owner finance entries under each load review and separated tractor fuel entry.
