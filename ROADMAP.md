@@ -29,8 +29,8 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 | 1A. Verify project entry point, health endpoint, environment template, CI and documentation | Node.js 24+ | Completed |
 | 1B. Initialize Git, verify ignore rules and commit the foundation | 1A and owner Terminal access | Completed |
 | 1C. Create GitHub remote, push main, check CI and verify foundation HTTPS deploy | 1B and owner GitHub and Render accounts | Completed |
-| 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Testing |
-| 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Pending |
+| 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Completed |
+| 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Testing |
 | 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Pending |
 | 4A. Implement owner filters, load review, editable details and review status | 3B | Pending |
 | 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Pending |
@@ -54,3 +54,7 @@ Statuses are Pending, In Progress, Testing, Completed and Blocked. Each mileston
 - A ₹2,000 charge and ₹500 receipt leave ₹1,500 outstanding. A second ₹1,500 receipt marks it Paid. Overpayments are identified independently. Payouts and fuel do not change the customer balance. Unlinked fuel and driver payouts are supported.
 - Charges and outstanding use load date. Receipts, payouts and fuel use transaction date. Reports use INR and Asia/Kolkata.
 - The local project remains editable. The owner performs Git and deployment steps. Existing loads and private media survive a verified redeploy.
+
+## Phase 3A verification
+
+The owner verified local sign-in, driver account creation and tractor assignment on the Mac. Hosted database and HTTPS account checks are pending.

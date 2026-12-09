@@ -1,0 +1,98 @@
+const login = document.querySelector('#login')
+const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
+const main = document.querySelector('main')
+async function api(path, data) {
+  const response = await fetch('/api/' + path, data ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  } : {})
+  const result = await response.json()
+  if (!response.ok) throw Object.assign(Error(result.error), { status: response.status })
+  return result
+}
+function node(tag, text) {
+  const el = document.createElement(tag)
+  if (text) el.textContent = text
+  return el
+}
+function input(name, type = 'text') {
+  const el = node('input')
+  el.name = name
+  el.type = type
+  el.required = true
+  if (type === 'password') { el.minLength = 12; el.autocomplete = 'new-password' }
+  return el
+}
+function select(name, items, prompt) {
+  const el = node('select')
+  el.name = name
+  el.required = true
+  if (prompt) el.add(new Option(prompt, ''))
+  for (const item of items) el.add(new Option(item.name, item.id))
+  return el
+}
+function field(label, control) {
+  const el = node('label', label)
+  el.append(control)
+  return el
+}
+async function dashboard(user, notice = '') {
+  const owner = user.role === 'owner'
+  const data = await api(owner ? 'owner/setup' : 'driver')
+  const title = node('h1', user.name)
+  const logout = node('button', t('ಹೊರಬನ್ನಿ', 'Sign out'))
+  const status = node('p', notice)
+  status.setAttribute('role', 'status')
+  logout.onclick = async () => {
+    try { await api('logout', {}); location.reload() } catch (e) { status.textContent = e.message }
+  }
+  main.replaceChildren(title, logout, status)
+  const tractor = t('ಟ್ರ್ಯಾಕ್ಟರ್', 'Tractor')
+  const driver = t('ಚಾಲಕ', 'Driver')
+  if (!owner) {
+    if (!data.tractors.length) main.append(node('p', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿಲ್ಲ.', 'No tractor assigned yet.')))
+    else main.append(field(tractor, select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')))
+    return
+  }
+  function form(action, heading, fields, params = {}) {
+    const block = node('section')
+    const el = node('form')
+    const submit = node('button', heading)
+    el.append(...fields, submit)
+    el.onsubmit = async event => {
+      event.preventDefault()
+      submit.disabled = true
+      try {
+        await api('owner/setup', { action, ...params, ...Object.fromEntries(new FormData(el)) })
+        await dashboard(user, t('ಉಳಿಸಲಾಗಿದೆ.', 'Saved.'))
+      } catch (e) { status.textContent = e.message; submit.disabled = false }
+    }
+    block.append(el)
+    main.append(block)
+  }
+  form('tractor', t('ಟ್ರ್ಯಾಕ್ಟರ್ ಸೇರಿಸಿ','Add tractor'), [field(tractor, input('name'))])
+  if (data.tractors.length) form('rename', t('ಹೆಸರು ಬದಲಿಸಿ','Rename tractor'), [
+    field(tractor, select('tractor', data.tractors)), field(t('ಹೊಸ ಹೆಸರು','New name'), input('name'))])
+  form('driver', t('ಚಾಲಕರ ಖಾತೆ ರಚಿಸಿ','Create driver account'), [
+    field(t('ಚಾಲಕರ ಹೆಸರು','Driver name'), input('name')), field(t('ಬಳಕೆದಾರರ ಹೆಸರು','Username'), input('username')),
+    field(t('ಪಾಸ್‌ವರ್ಡ್ (ಕನಿಷ್ಠ 12 ಅಕ್ಷರಗಳು)','Password (at least 12 characters)'), input('password','password'))])
+  if (data.tractors.length && data.drivers.length) form('assign', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿ','Assign tractor'), [
+    field(driver, select('driver', data.drivers.map(d => ({ ...d, name: d.name + ' (' + d.username + ')' })))),
+    field(tractor, select('tractor', data.tractors))])
+  main.append(node('h2', t('ನಿಯೋಜನೆಗಳು','Assignments')))
+  if (!data.assignments.length) main.append(node('p', t('ಯಾವುದೇ ನಿಯೋಜನೆಗಳಿಲ್ಲ.', 'No assignments yet.')))
+  for (const a of data.assignments) form('unassign', t('ನಿಯೋಜನೆ ತೆಗೆದುಹಾಕಿ','Remove assignment'),
+    [node('p', a.driver + ' · ' + a.tractor)], { driver: a.driver_id, tractor: a.tractor_id })
+}
+if (login) {
+  const message = document.querySelector('#message')
+  login.onsubmit = async event => {
+    event.preventDefault()
+    const button = login.querySelector('button')
+    button.disabled = true
+    try {
+      await api('login', Object.fromEntries(new FormData(login)))
+      await dashboard(await api('me'))
+    } catch (e) { message.textContent = e.message; button.disabled = false }
+  }
+  try { await dashboard(await api('me')) } catch (e) { if (e.status !== 401) message.textContent = e.message }
+}
