@@ -1,0 +1,14 @@
+{
+  "name": "loadlekka",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <27"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "test": "node --test",
+    "check": "node --check index.js && node --check test/health.test.js"
+  }
+}

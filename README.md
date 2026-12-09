@@ -1,0 +1,39 @@
+# LoadLekka
+
+LoadLekka is a mobile-first tractor load register for Karnataka. The foundation exposes a health check for verifying the web service locally and on the first HTTPS deployment. See [ROADMAP.md](ROADMAP.md) for the business milestones.
+
+## Run the foundation locally
+
+Use Node.js 24, the same major version as CI. The foundation has no third-party package dependencies.
+
+```sh
+cd /Users/arshad/Documents/ChatGPT/LoadLekka
+node --version
+npm run check
+npm test
+npm start
+```
+
+Open [http://localhost:3000/health](http://localhost:3000/health). Expect HTTP 200 and `{"ok":true,"service":"LoadLekka"}`. Press Control-C in the server terminal to stop it. If port 3000 is busy, run `PORT=3001 npm start` and open port 3001.
+
+## Environment
+
+The health endpoint needs no credentials. When the business API is enabled, copy `.env.example` to `.env` and replace the owner password placeholder with a unique password. Leave speech disabled until you choose to configure it. Keep credentials in `.env` locally or Render environment settings. Use the Render-provided port on the host.
+
+## First Git and HTTPS deployment
+
+Run each checkpoint in order and verify the output before continuing. The assistant guides the steps. The owner runs Git commands and changes GitHub and Render settings.
+
+1. In Mac Terminal, enter the LoadLekka folder and run `git init -b main` followed by `git status --short --branch`. This creates the repository and lists files. Expect `## No commits yet on main`. The working tree may also contain early business API files. Keep the first commit scoped to the verified foundation.
+2. Run `git add -- .env.example .github/workflows/ci.yml .gitignore CHANGELOG.md README.md ROADMAP.md index.js package.json test/health.test.js` and `git diff --cached --name-only`. Confirm the listed files match that set and exclude `.env`, data, and business work in progress. Run `git commit -m "chore: initialize LoadLekka foundation"`. Expect a commit hash and the staged files in the commit summary.
+3. In GitHub, create an empty private repository named `LoadLekka` with no starter files. Copy its HTTPS remote URL. In Terminal run `git remote add origin <HTTPS-URL>` with the actual URL, then `git push -u origin main`. Confirm the commit on GitHub and a green check in **Actions**.
+4. In Render, choose **New → Web Service**, connect the GitHub repository and select `main`. Select Node and the Free instance. Set the build command to `npm run check && npm test`, the start command to `npm start`, and the health check path to `/health`. Use Node 24 via the `NODE_VERSION` environment setting. Select **After CI Checks Pass** for auto-deploy if available. The build command also gates deployment on tests. The foundation needs no database or speech credentials.
+5. Trigger the deployment and check **Events** and **Logs**. Open `https://<service>.onrender.com/health`. Expect the same success response as locally. Record the live URL and deployed commit hash before starting the next phase.
+
+Render Free can sleep when idle. Business data and media will use Turso so they persist independently of Render's filesystem. The Turso free tier has quotas. Kannada speech is a separate, optional cloud service that can incur usage charges.
+
+## Guided update and rollback
+
+Once a baseline deploy is live, start the agreed small update with `git pull --ff-only origin main`. This brings in remote commits and stops if history diverged. Make the planned change, rerun checks, stage the changed files, commit with a Conventional Commit message, and push. Confirm GitHub Actions turns green and Render deploys the new commit. Check the live health endpoint, and once business features are deployed, reopen a load and play its media to verify persistence.
+
+For an unsuccessful deployment, check Render logs and keep the last working deploy serving where possible. For a live regression, select a known-good deploy from Render's deploy history and use the rollback option if available. Confirm the live commit and health endpoint. Then bring main back to a verified state with a reviewed revert or fix. Business migrations must remain compatible with the version being restored.
