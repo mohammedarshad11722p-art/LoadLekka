@@ -1,5 +1,7 @@
 import { createServer } from 'node:http'
 
+import { readFileSync } from 'node:fs'
+import { createAccountsHandler } from './lib/accounts.js'
 import { renderView } from './public/ui.js'
 
 export function handleRequest(request, response) {
@@ -10,6 +12,11 @@ export function handleRequest(request, response) {
   if (request.method === 'GET' && path === '/health') {
     response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
     response.end(JSON.stringify({ ok: true, service: 'LoadLekka' }))
+    return
+  }
+  if (request.method === 'GET' && path === '/accounts.js') {
+    response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' })
+    response.end(readFileSync(new URL('./public/accounts.js', import.meta.url)))
     return
   }
   const page = request.method === 'GET' && renderView(path, url.searchParams.get('lang'))
@@ -24,5 +31,6 @@ export function handleRequest(request, response) {
 
 if (import.meta.main) {
   const port = Number(process.env.PORT || 3000)
-  createServer(handleRequest).listen(port, '0.0.0.0', () => console.log('LoadLekka listening on port ' + port))
+  const accounts = await createAccountsHandler()
+  createServer((req, res) => req.url.startsWith('/api/') ? accounts(req, res) : handleRequest(req, res)).listen(port, '0.0.0.0', () => console.log('LoadLekka listening on port ' + port))
 }

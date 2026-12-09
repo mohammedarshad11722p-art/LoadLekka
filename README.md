@@ -40,4 +40,12 @@ For an unsuccessful deployment, check Render logs and keep the last working depl
 
 ## Mobile UI milestone
 
-Run `npm start` and open http://localhost:3000/ for Kannada sign-in and links to the driver and owner layout previews. Account access and business data arrive in later milestones.
+Run `npm start` and open http://localhost:3000/ for Kannada sign-in and links to the driver and owner layout previews. Owner and driver accounts use the sign-in form on the home page.
+
+## Accounts and tractors
+
+Before starting the account-enabled app locally, copy the environment template with `cp -n .env.example .env`. Open `.env` in your editor and replace the owner password placeholder with a unique password of 12–256 characters. Run `npm start` and sign in as `owner`. The first start creates the owner. Subsequent starts use the stored account. Tests use their own temporary database.
+
+Create a tractor and driver, then assign the tractor. Sign out and sign in as the driver to verify the assignment. Multiple assignments show a selector. Local records are stored under the ignored data directory.
+
+Before merging the accounts PR, provision the planned free Turso database and configure TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, OWNER_USERNAME, OWNER_PASSWORD and COOKIE_SECURE=true in the Render service environment. Keep NODE_VERSION=24. The service requires remote persistence on Render. Verify owner sign-in, assignments and persistence after deployment.

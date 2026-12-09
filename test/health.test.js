@@ -24,14 +24,14 @@ test('health endpoint identifies the running service', () => {
   assert.equal(request('POST', '/health').status, 404)
 })
 
-test('mobile layouts expose navigation and keep preview credentials disabled', () => {
+test('mobile layouts expose navigation and expose account sign-in', () => {
   for (const path of ['/', '/preview/driver', '/preview/owner']) {
     const response = request('GET', path)
     assert.equal(response.status, 200)
     assert.match(response.body, /name="viewport"/)
     assert.match(response.body, /<h1>/)
   }
-  assert.match(request('GET', '/').body, /fieldset disabled/)
+  assert.match(request('GET', '/').body, /form id="login"/)
   assert.match(request('GET', '/preview/driver').body, /ಲೋಡ್ ಸೇರಿಸಿ/)
   assert.match(request('GET', '/preview/owner?lang=en').body, /Customer payment/)
 })
