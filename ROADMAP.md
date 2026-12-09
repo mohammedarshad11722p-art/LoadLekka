@@ -8,7 +8,7 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 - **Application** — Node.js 24 serves the interface and same-origin API. The API enforces owner and driver roles, validates assignments and protects media. A migration directory versions the schema.
 - **Data** — Local SQLite on the Mac. Turso is the planned persistent SQLite service for hosting. Store private media in chunks alongside each load, saved atomically with the submission. Use an idempotency key for retries. Store INR as integer paise and use Asia/Kolkata business dates.
 - **Speech** — Google Cloud Speech-to-Text V2 with Kannada (India) and a supported model and region. Start after the load commits. Keep the recording and support manual correction and retry. Google Cloud billing is optional for local use and requires approval before enabling. The free hosting target uses Render Free and the Turso free tier within their limits.
-- **CI/CD** — GitHub Actions runs checks with Node.js 24. Render watches verified updates to main. The owner operates Git, GitHub and Render. Use a feature branch for substantial changes and require checks before merging where the repository settings support it.
+- **CI/CD** — GitHub Actions runs checks with Node.js 24. Render watches verified updates to main. The owner operates Git, GitHub and Render. For every change after the initial foundation commit, including documentation and small fixes, start a fresh branch from updated main. The owner pushes the branch, opens a pull request into main, reviews the diff and passing CI, and merges through GitHub.
 
 ## Folder structure
 
@@ -27,9 +27,9 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 | Phase and task | Depends on | Status |
 | --- | --- | --- |
 | 1A. Verify project entry point, health endpoint, environment template, CI and documentation | Node.js 24+ | Completed |
-| 1B. Initialize Git, verify ignore rules and commit the foundation | 1A and owner Terminal access | In Progress |
-| 1C. Create GitHub remote, push main, check CI and verify foundation HTTPS deploy | 1B and owner GitHub and Render accounts | Pending |
-| 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Pending |
+| 1B. Initialize Git, verify ignore rules and commit the foundation | 1A and owner Terminal access | Completed |
+| 1C. Create GitHub remote, push main, check CI and verify foundation HTTPS deploy | 1B and owner GitHub and Render accounts | Completed |
+| 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Testing |
 | 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Pending |
 | 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Pending |
 | 4A. Implement owner filters, load review, editable details and review status | 3B | Pending |
@@ -44,7 +44,7 @@ Statuses are Pending, In Progress, Testing, Completed and Blocked. Each mileston
 
 ## Phase 1A verification
 
-- Syntax checks and the health handler test passed. The owner verified the expected JSON response on localhost and initialized the repository on main. Staging and the first commit are pending.
+- Syntax checks and the health handler test passed. The owner verified the expected JSON response on localhost and initialized the repository on main. The owner committed and pushed the foundation as 161283f. Render reported Live on the free instance with one test passing. The owner confirmed the public HTTPS health check at https://loadlekka.onrender.com/health.
 - Early business API code is present outside the foundation entry point. Its dependencies and runtime are scheduled for Phase 3A.
 
 ## Acceptance checks
