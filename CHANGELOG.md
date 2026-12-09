@@ -14,3 +14,5 @@
 - Added bilingual owner finances with per-load charges, receipt history, balances, overpayments, payouts, fuel and date filters.
 - Moved owner finance entries under each load review and separated tractor fuel entry.
 - Added optional post-save Kannada transcription, English translation, editable suggestions and owner retry.
+
+- Documented the v1.0.0 release checklist, rollback procedure and owner-verified data persistence across redeployment.

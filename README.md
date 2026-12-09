@@ -67,3 +67,11 @@ Sign in as owner and open the load register. Under each load review, use **Load 
 With speech disabled, drivers can still save recordings and owners can play them and enter reviews manually. With the optional Google integration configured, a new submission starts processing after the load is saved. Refresh the owner register to see the Kannada transcript and English translation. Use a suggested field value to copy it into the review, edit it, then save. Use **Process voice note** on older recordings or failed attempts. A translation retry reuses the saved transcript.
 
 Enabling the integration sends the recording to Google Cloud Speech-to-Text and the transcript to Cloud Translation. Both can incur usage charges. To opt in, configure both APIs for your project, grant the service account permission to recognize audio and translate text, store its credentials privately in GOOGLE_CREDENTIALS_JSON, and set SPEECH_PROVIDER to google. Verify the selected recognition region and model support Kannada and your recorded audio format. Leave SPEECH_PROVIDER disabled for local testing without cloud charges.
+
+### Release checklist
+
+1. Merge the release PR after its checks pass. Record the merge commit and wait for Render to show it as **Live**.
+2. Check `/health`, sign in as owner and open the existing test load. Confirm its saved review, balance, photo and audio.
+3. Tag the verified merge commit as `v1.0.0` and push the tag to GitHub.
+
+For a rollback, record the failing commit and identify the last working commit in Render. If dashboard rollback is unavailable, deploy a reviewed revert through the normal PR workflow. Keep the existing Turso database and credentials connected. After restoring the application, check health and reopen an existing load to confirm its data and media are accessible.
