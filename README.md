@@ -49,3 +49,7 @@ Before starting the account-enabled app locally, copy the environment template w
 Create a tractor and driver, then assign the tractor. Sign out and sign in as the driver to verify the assignment. Multiple assignments show a selector. Local records are stored under the ignored data directory.
 
 Before merging the accounts PR, provision the planned free Turso database and configure TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, OWNER_USERNAME, OWNER_PASSWORD and COOKIE_SECURE=true in the Render service environment. Keep NODE_VERSION=24. The service requires remote persistence on Render. Verify owner sign-in, assignments and persistence after deployment.
+
+## Driver load capture
+
+Sign in as an assigned driver on localhost or HTTPS. Choose a tractor, select Add load and take a camera photo. Confirm the GPS and IST stamp, or retry location or continue with Location unavailable. Confirm the photo, record up to 45 seconds in Kannada, stop and play back the recording. Submit and wait for the saved load number. Keep the page open during upload retries. Recent loads include protected photos, recordings and capture and receipt times. On Android Chrome grant camera and microphone permission. Test denied GPS separately. Owners can also inspect the recent loads.

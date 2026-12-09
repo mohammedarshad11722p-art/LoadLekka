@@ -1,3 +1,4 @@
+import { capturePanel, recentLoads } from './capture.js'
 const login = document.querySelector('#login')
 const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
 const main = document.querySelector('main')
@@ -50,9 +51,27 @@ async function dashboard(user, notice = '') {
   const driver = t('ಚಾಲಕ', 'Driver')
   if (!owner) {
     if (!data.tractors.length) main.append(node('p', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿಲ್ಲ.', 'No tractor assigned yet.')))
-    else main.append(field(tractor, select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')))
+    else {
+      const choice = select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')
+      main.append(field(tractor, choice), capturePanel(choice, node, t, notice => dashboard(user, notice)))
+    }
+    main.append(recentLoads(await api('loads'), node, t))
     return
   }
+  const manage = location.hash === '#manage'
+  const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
+  link.className = 'management-link'
+  link.href = location.pathname + location.search + (manage ? '' : '#manage')
+  if (!manage) {
+    link.target = '_blank'
+    link.rel = 'noopener'
+    main.append(link, recentLoads(await api('loads'), node, t))
+    return
+  }
+  link.onclick = event => { event.preventDefault(); location.hash = ''; location.reload() }
+  title.textContent = t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers')
+  main.append(link)
+  for (const language of document.querySelectorAll('.languages a')) language.hash = 'manage'
   function form(action, heading, fields, params = {}) {
     const block = node('section')
     const el = node('form')

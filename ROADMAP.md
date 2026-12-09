@@ -30,8 +30,8 @@ LoadLekka serves a tractor load business in Karnataka. Drivers capture evidence 
 | 1B. Initialize Git, verify ignore rules and commit the foundation | 1A and owner Terminal access | Completed |
 | 1C. Create GitHub remote, push main, check CI and verify foundation HTTPS deploy | 1B and owner GitHub and Render accounts | Completed |
 | 2A. Build responsive sign-in, driver and owner layouts, navigation and accessible controls | 1C | Completed |
-| 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Testing |
-| 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Pending |
+| 3A. Build authentication, roles, tractors and driver assignments with persistent migrations | 2A and Turso | Completed |
+| 3B. Implement photo, GPS fallback, Kannada audio, retry safety, recent loads and protected media | 3A | Testing |
 | 4A. Implement owner filters, load review, editable details and review status | 3B | Pending |
 | 4B. Implement agreed charges, receipts, overpayment, payouts, fuel and date-scoped totals | 4A | Pending |
 | 5A. Integrate post-save speech processing, field suggestions, retry and manual review | 3B and 4A | Pending |
@@ -57,4 +57,4 @@ Statuses are Pending, In Progress, Testing, Completed and Blocked. Each mileston
 
 ## Phase 3A verification
 
-The owner verified local sign-in, driver account creation and tractor assignment on the Mac. Hosted database and HTTPS account checks are pending.
+The owner verified local sign-in, driver account creation and tractor assignment on the Mac. The owner verified hosted sign-in and assignments after PR #2 deployed.

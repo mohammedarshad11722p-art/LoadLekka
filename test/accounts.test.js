@@ -15,12 +15,14 @@ test('sessions and driver assignment boundaries survive reopening the database',
     TURSO_DATABASE_URL: '', RENDER: '', COOKIE_SECURE: 'false' })
   let handler = await createAccountsHandler()
   async function call(path, data, cookie) {
-    const req = Readable.from(data ? [Buffer.from(JSON.stringify(data))] : [])
+    const multipart = data instanceof FormData && new Response(data)
+    const bytes = multipart ? Buffer.from(await multipart.arrayBuffer()) : Buffer.from(JSON.stringify(data || {}))
+    const req = Readable.from(data ? [bytes] : [])
     Object.assign(req, { url: '/api/' + path, method: data ? 'POST' : 'GET',
-      socket: { remoteAddress: 'localhost' }, headers: { 'content-type': 'application/json', cookie } })
+      socket: { remoteAddress: 'localhost' }, headers: { 'content-type': multipart ? multipart.headers.get('content-type') : 'application/json', cookie } })
     const result = {}
     await handler(req, { setHeader(k, v) { if (k === 'Set-Cookie') result.cookie = v.split(';')[0] },
-      writeHead(status) { result.status = status }, end(body) { result.data = JSON.parse(body) } })
+      writeHead(status) { result.status = status }, end(body) { result.data = Buffer.isBuffer(body) ? body : JSON.parse(body) } })
     return result
   }
   assert.equal((await call('me')).status, 401)
@@ -38,6 +40,32 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.deepEqual((await call('driver', null, one)).data.tractors, tractors)
   assert.deepEqual((await call('driver', null, two)).data.tractors, [])
   assert.equal((await call('owner/setup', { action: 'assign', ...link }, two)).status, 403)
+  const form = new FormData()
+  form.set('requestId', randomUUID())
+  form.set('tractor', String(link.tractor))
+  form.set('captured', '2026-01-01T20:00:00Z')
+  const jpeg = Buffer.from([255,216,255,217])
+  const sound = Buffer.from('recording')
+  form.set('photo', new Blob([jpeg], { type: 'image/jpeg' }), 'photo.jpg')
+  form.set('audio', new Blob([sound], { type: 'audio/webm' }), 'voice.webm')
+  assert.equal((await call('loads', form, two)).status, 403)
+  const [original, retry] = await Promise.all([call('loads', form, one), call('loads', form, one)])
+  assert.equal(original.status, 200)
+  assert.deepEqual(original.data, retry.data)
+  handler = await createAccountsHandler()
+  const recent = (await call('loads', null, one)).data
+  assert.equal(recent.length, 1)
+  assert.equal(recent[0].load_day, '2026-01-02')
+  assert.equal(recent[0].latitude, null)
+  assert.notEqual(recent[0].captured_at, recent[0].received_at)
+  assert.deepEqual((await call('loads', null, two)).data, [])
+  for (const [kind, bytes] of [['photo', jpeg], ['audio', sound]]) {
+    const path = 'loads/' + recent[0].id + '/' + kind
+    assert.deepEqual((await call(path, null, owner)).data, bytes)
+    assert.deepEqual((await call(path, null, one)).data, bytes)
+    assert.equal((await call(path, null, two)).status, 404)
+    assert.equal((await call(path)).status, 401)
+  }
   await setup({ action: 'unassign', ...link })
   assert.deepEqual((await call('driver', null, one)).data.tractors, [])
   await call('logout', {}, one)

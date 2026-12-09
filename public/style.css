@@ -24,3 +24,9 @@ nav a { justify-content:space-between; text-decoration:none; border-bottom:1px s
 .languages { display:flex; gap:4px; }
 .languages a { color:white; padding:8px; min-height:44px; display:grid; align-items:center; }
 .languages a[aria-current] { background:#c8e784; color:var(--ink); border-radius:6px; text-decoration:none; }
+main :is(canvas,video,img,audio) { display:block; max-width:100%; margin:10px 0; }
+main :is(canvas,video,img) { max-height:60vh; object-fit:contain; }
+section button { margin:4px; }
+
+.load-record { border-top:1px solid var(--line); margin-top:16px; padding-top:12px; }
+.management-link { display:inline-block; background:var(--leaf); color:white; padding:10px 16px; border-radius:8px; margin:8px 0; }
