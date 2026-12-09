@@ -14,7 +14,7 @@ export function handleRequest(request, response) {
     response.end(JSON.stringify({ ok: true, service: 'LoadLekka' }))
     return
   }
-  if (request.method === 'GET' && ['/accounts.js', '/capture.js'].includes(path)) {
+  if (request.method === 'GET' && ['/accounts.js', '/capture.js', '/finance.js'].includes(path)) {
     response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' })
     response.end(readFileSync(new URL('./public' + path, import.meta.url)))
     return

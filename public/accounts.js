@@ -1,3 +1,4 @@
+import { financePanels } from './finance.js'
 import { capturePanel, recentLoads } from './capture.js'
 const login = document.querySelector('#login')
 const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
@@ -107,11 +108,30 @@ async function dashboard(user, notice = '') {
     filters.append(field(tractor, tractorFilter), field(t('ಆರಂಭದ ದಿನಾಂಕ (IST)','From load date (IST)'), from),
       field(t('ಕೊನೆಯ ದಿನಾಂಕ (IST)','To load date (IST)'), to), apply)
     const register = node('div')
-    main.append(link, filters, register)
+    const expenses = node('div')
+    main.append(link, filters, register, expenses)
+    let visible = new Map()
+    const panels = financePanels({ data, api, node, input, select, field, t, afterSave: refreshFinance })
+    async function refreshFinance() {
+      const report = await api('owner/finance?' + new URLSearchParams(new FormData(filters)))
+      for (const load of report.loads) {
+        const slot = visible.get(load.id)
+        if (slot) slot.replaceChildren(panels.loadPanel(load, report.history.filter(e => e.load_id === load.id)))
+      }
+      expenses.replaceChildren(panels.summary(report))
+    }
     async function refresh() {
       const params = new URLSearchParams(new FormData(filters))
       const records = await api('loads/register?' + params)
-      register.replaceChildren(recentLoads(records, node, t, reviewForm))
+      visible = new Map()
+      register.replaceChildren(recentLoads(records, node, t, load => {
+        const block = node('div')
+        const slot = node('div')
+        visible.set(load.id,slot)
+        block.append(reviewForm(load),slot)
+        return block
+      }))
+      await refreshFinance()
     }
     filters.onsubmit = async event => {
       event.preventDefault()
