@@ -62,3 +62,9 @@ The owner verified local sign-in, driver account creation and tractor assignment
 ## Safari playback verification
 
 Local Safari playback passed on the Mac after adding byte-range support. The owner confirmed the original hosted recording played in Safari after redeployment.
+
+## Release verification
+
+- The owner verified photo and location capture, voice-note playback, manual review and payment tracking on the live service.
+- After a Render redeploy, the owner reopened the same load and confirmed its saved review, ₹1,500 outstanding balance, GPS-stamped photo and playable voice note.
+- The release branch passed the syntax check and all five automated tests. Cloud transcription and translation remain disabled for this deployment.
