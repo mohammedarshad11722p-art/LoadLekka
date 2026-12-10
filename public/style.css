@@ -63,3 +63,6 @@ section button { margin:4px; }
 .load-record[data-review-status="pending"] { --review-border:#c38b36; --review-background:#fff4df; }
 .load-record[data-review-status="reviewed"] { --review-border:#6e9b78; --review-background:#eaf5eb; }
 .load-record[data-review-status="past"] { --review-border:#dbc779; --review-background:#fffbe6; }
+
+.map-attribution { width:min(90%,820px); margin:0 auto 20px; font-size:.75rem; color:#49604b; }
+.map-attribution a { color:inherit; }

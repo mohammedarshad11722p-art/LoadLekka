@@ -25,13 +25,74 @@ export function recentLoads(records, node, t, reviewForm) {
     audio.controls = true
     audio.preload = 'none'
     audio.src = '/api/loads/' + load.id + '/audio'
-    const location = load.latitude === null ? 'Location unavailable' :
-      load.latitude + ', ' + load.longitude + ' ±' + Math.round(load.accuracy) + ' m'
-    details.append(img, node('p', location), node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
+    const photoStamp = node('figure')
+    photoStamp.style.cssText = 'position:relative;display:table;max-width:100%;margin:10px 0'
+    img.style.margin = '0'
+    const photoAddress = node('figcaption')
+    photoAddress.style.cssText = 'position:absolute;inset:auto 0 0;padding:6px 10px;background:#171717;color:white;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere'
+    photoAddress.hidden = true
+    const stampText = node('div')
+    photoAddress.append(stampText)
+    img.addEventListener('load', () => {
+      const stampHeight = Math.max(14, Math.round(img.naturalWidth / 37)) * 3.5
+      photoAddress.style.minHeight = Math.min(100, stampHeight / img.naturalHeight * 100) + '%'
+    })
+    photoStamp.append(img, photoAddress)
+    details.append(photoStamp, loadLocation(load, node, t, photoAddress, stampText),
+      node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
     if (reviewForm) details.append(reviewForm(load))
     list.append(details)
   }
   return list
+}
+
+function loadLocation(load, node, t, photoAddress, stampText) {
+  if (load.latitude == null || load.longitude == null) {
+    return node('p', t('ಸ್ಥಳ ಲಭ್ಯವಿಲ್ಲ','Location unavailable'))
+  }
+  const location = node('div')
+  const coordinates = load.latitude + ', ' + load.longitude
+  const map = node('a', t('ಗೂಗಲ್ ಮ್ಯಾಪ್ಸ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ','Open in Google Maps'))
+  map.href = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: coordinates })
+  map.target = '_blank'
+  map.rel = 'noopener noreferrer'
+  const unavailable = t('ವಿಳಾಸ ಲಭ್ಯವಿಲ್ಲ','Address unavailable')
+  const address = node('p', t('ವಿಳಾಸ ಹುಡುಕಲಾಗುತ್ತಿದೆ…','Looking up address…'))
+  location.append(address, map)
+  const observer = new IntersectionObserver(async ([entry]) => {
+    if (!entry.isIntersecting) return
+    observer.disconnect()
+    address.textContent = unavailable
+    try {
+      const response = await fetch('/api/loads/' + load.id + '/address')
+      if (!response.ok) return
+      const result = await response.json()
+      if (!result.address) return
+      address.textContent = result.address
+      stampText.replaceChildren(node('div', localTime(load.captured_at)),
+        node('div', load.latitude.toFixed(6) + ', ' + load.longitude.toFixed(6) + ' ±' + Math.round(load.accuracy) + ' m'),
+        node('div', result.address))
+      address.hidden = true
+      photoAddress.hidden = false
+      showMapCredit(node)
+    } catch {
+      // Keep the map link usable when lookup fails.
+    }
+  })
+  observer.observe(location)
+  return location
+}
+
+function showMapCredit(node) {
+  if (document.querySelector('.map-attribution')) return
+  const credit = node('footer')
+  credit.className = 'map-attribution'
+  const geoapify = node('a', 'Geoapify')
+  geoapify.href = 'https://www.geoapify.com/'
+  const osm = node('a', '© OpenStreetMap contributors')
+  osm.href = 'https://www.openstreetmap.org/copyright'
+  credit.append(geoapify, ' · ', osm)
+  document.querySelector('main').after(credit)
 }
 
 export function capturePanel(tractor, node, t, onSaved) {
