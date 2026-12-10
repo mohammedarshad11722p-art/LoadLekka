@@ -5,6 +5,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     driver_pay: t('ಚಾಲಕರಿಗೆ ನಿಗದಿತ ಮೊತ್ತ','Driver payout (amount owed)'),
     charge: t('ಒಪ್ಪಿದ ಮೊತ್ತ','Agreed charge'), receipt: t('ಗ್ರಾಹಕರ ಪಾವತಿ','Customer receipt'),
     payout: t('ಚಾಲಕರಿಗೆ ಪಾವತಿ','Record driver payment'), fuel: t('ಇಂಧನ ವೆಚ್ಚ','Fuel expense'),
+    miscellaneous: t('ಇತರೆ ವೆಚ್ಚ','Miscellaneous amount'), dumping: t('ತ್ಯಾಜ್ಯ ವಿಲೇವಾರಿ ಶುಲ್ಕ','Dumping charges'),
     outstanding: t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer outstanding'), overpayment: t('ಗ್ರಾಹಕರ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Customer overpayment')
   }
   function entryForm(kinds, load) {
@@ -15,9 +16,15 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     const day = input('day','date')
     day.value = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata', year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
     const dateField = field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'),day)
+    const description = node('textarea')
+    description.name = 'description'
+    description.rows = 3
+    description.maxLength = 500
+    const descriptionField = node('div')
+    descriptionField.append(field(t('ವಿವರಣೆ (ಐಚ್ಛಿಕ)','Description (optional)'), description))
     const button = node('button',t('ಉಳಿಸಿ','Save entry'))
     if (load && kinds.length > 1) form.append(field(t('ವಹಿವಾಟಿನ ಪ್ರಕಾರ','Entry type'),kind))
-    form.append(field(t('ಮೊತ್ತ (₹)','Amount (₹)'),amount),dateField)
+    form.append(field(t('ಮೊತ್ತ (₹)','Amount (₹)'),amount),dateField,descriptionField)
     if (!load) form.append(field(t('ಟ್ರ್ಯಾಕ್ಟರ್','Tractor'), select('tractor',data.tractors)))
     const status = node('p')
     status.setAttribute('role','status')
@@ -26,6 +33,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       const setsAmount = kind.value === 'charge' || kind.value === 'driver_pay'
       dateField.hidden = day.disabled = setsAmount
       amount.min = setsAmount ? '0' : '0.01'
+      descriptionField.hidden = description.disabled = kind.value !== 'miscellaneous'
     }
     kind.onchange = update
     update()
@@ -37,6 +45,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
         await api('owner/finance',{...Object.fromEntries(new FormData(form)),kind:kind.value,load:load?.id,request_id:requestId})
         requestId = crypto.randomUUID()
         amount.value = ''
+        description.value = ''
         status.textContent = t('ಉಳಿಸಲಾಗಿದೆ','Saved')
         await afterSave()
       } catch (e) { status.textContent = e.message } finally { button.disabled = false }
@@ -45,7 +54,11 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
   }
   function history(entries) {
     const list = node('ul')
-    for (const e of entries) list.append(node('li', [e.day, e.kind === 'payout' ? t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') : labels[e.kind], money(e.amount), e.tractor, e.driver].filter(Boolean).join(' · ')))
+    for (const entry of entries) {
+      const label = entry.kind === 'payout' ? t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') : labels[entry.kind]
+      const details = [entry.day, label, money(entry.amount), entry.description, entry.tractor, entry.driver]
+      list.append(node('li', details.filter(Boolean).join(' · ')))
+    }
     return list
   }
   function loadPanel(load, entries) {
@@ -58,7 +71,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     }
     panel.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
       t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
-      history(entries),entryForm(['charge','receipt','driver_pay'],load))
+      history(entries),entryForm(['charge','receipt','driver_pay','miscellaneous','dumping'],load))
     panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)), panel.querySelector('ul'))
     if (load.driver_pay !== null && load.driver_paid > load.driver_pay) {
       panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
