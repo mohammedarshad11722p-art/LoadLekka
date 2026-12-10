@@ -1,3 +1,4 @@
+import { money } from './finance.js'
 export const istDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 const localTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) + ' IST'
 
@@ -40,6 +41,14 @@ export function recentLoads(records, node, t, reviewForm) {
     photoStamp.append(img, photoAddress)
     details.append(photoStamp, loadLocation(load, node, t, photoAddress, stampText),
       node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
+    if (Object.hasOwn(load, 'driver_pay')) {
+      details.append(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
+        t('ಈ ಲೋಡ್‌ಗೆ ನಿಗದಿತ ಮೊತ್ತ','Agreed pay for this load') + ' · ' + money(load.driver_pay)),
+        node('p', t('ಪಾವತಿಸಿದ್ದು','Paid') + ' · ' + money(load.driver_paid)))
+      if (load.driver_pay !== null) {
+        details.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
+      }
+    }
     if (reviewForm) details.append(reviewForm(load))
     list.append(details)
   }
