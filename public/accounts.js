@@ -118,6 +118,7 @@ async function dashboard(user, notice = '') {
   const manage = location.hash === '#manage'
   const showDriverPayments = location.hash === '#driver-payments'
   const showFinanceSummary = location.hash === '#finance-summary'
+  const showFuelExpenses = location.hash === '#fuel-expenses'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
   const languages = header.querySelector('.languages')
@@ -153,16 +154,22 @@ async function dashboard(user, notice = '') {
     location.hash = showDriverPayments ? '' : 'driver-payments'
     location.reload()
   }
-  const financeLink = node('a', t('ಹಣಕಾಸು ಸಾರಾಂಶ','Finance summary'))
-  financeLink.className = 'management-link'
-  financeLink.href = location.pathname + location.search + '#finance-summary'
-  financeLink.onclick = event => {
-    event.preventDefault()
-    location.hash = 'finance-summary'
-    location.reload()
+  function profilePageLink(label, hash) {
+    const pageLink = node('a', label)
+    pageLink.className = 'management-link'
+    pageLink.href = location.pathname + location.search + hash
+    pageLink.onclick = event => {
+      event.preventDefault()
+      location.hash = hash
+      location.reload()
+    }
+    if (location.hash === hash) pageLink.setAttribute('aria-current', 'page')
+    return pageLink
   }
-  if (showFinanceSummary) financeLink.setAttribute('aria-current', 'page')
-  actions.append(languages, link, payLink, financeLink, logout)
+  const financeLink = profilePageLink(t('ಹಣಕಾಸು ಸಾರಾಂಶ','Finance summary'), '#finance-summary')
+  const fuelLink = profilePageLink(t('ಇಂಧನ ವೆಚ್ಚಗಳು','Fuel expenses'), '#fuel-expenses')
+  const financePage = showFinanceSummary || showFuelExpenses
+  actions.append(languages, link, payLink, financeLink, fuelLink, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
@@ -171,7 +178,7 @@ async function dashboard(user, notice = '') {
       toggle.focus()
     }
   }
-  if (manage || showDriverPayments || showFinanceSummary) {
+  if (manage || showDriverPayments || financePage) {
     const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
     back.className = 'management-link'
     back.href = location.pathname + location.search
@@ -220,9 +227,9 @@ async function dashboard(user, notice = '') {
     return
   }
   if (!manage) {
-    if (showFinanceSummary) {
-      title.textContent = financeLink.textContent
-      for (const language of languages.querySelectorAll('a')) language.hash = 'finance-summary'
+    if (financePage) {
+      title.textContent = (showFuelExpenses ? fuelLink : financeLink).textContent
+      for (const language of languages.querySelectorAll('a')) language.hash = location.hash
     }
     link.target = '_blank'
     link.rel = 'noopener'
@@ -246,7 +253,7 @@ async function dashboard(user, notice = '') {
     dates.hidden = true
     period.onchange = () => { dates.hidden = period.value !== 'custom' }
     const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply'))
-    const dateLabel = showFinanceSummary ? t('ದಿನಾಂಕ (IST)','Date (IST)') : t('ಲೋಡ್ ದಿನಾಂಕ (IST)','Load date (IST)')
+    const dateLabel = financePage ? t('ದಿನಾಂಕ (IST)','Date (IST)') : t('ಲೋಡ್ ದಿನಾಂಕ (IST)','Load date (IST)')
     filters.append(field(tractor, tractorFilter), field(dateLabel, period), apply, dates)
     let applied = new URLSearchParams()
     function filterParams() {
@@ -265,24 +272,22 @@ async function dashboard(user, notice = '') {
       return params
     }
     const register = node('div')
-    const expenses = node('div')
-    main.append(filters, register, expenses)
+    main.append(filters, register)
     let visible = new Map()
     const panels = financePanels({ data, api, node, input, select, field, t,
-      afterSave: showFinanceSummary ? refresh : refreshFinance })
+      afterSave: financePage ? refresh : refreshFinance })
     async function refreshFinance() {
       const report = await api('owner/finance?' + applied)
       for (const load of report.loads) {
         const slot = visible.get(load.id)
         if (slot) slot.replaceChildren(panels.loadPanel(load, report.history.filter(e => e.load_id === load.id)))
       }
-      expenses.replaceChildren(panels.fuelPanel(report))
     }
     async function refresh(params = applied) {
-      if (showFinanceSummary) {
+      if (financePage) {
         const report = await api('owner/finance?' + params)
         applied = params
-        register.replaceChildren(panels.summary(report))
+        register.replaceChildren(showFuelExpenses ? panels.fuelPanel(report) : panels.summary(report))
         return
       }
       const records = await api('loads/register?' + params)
