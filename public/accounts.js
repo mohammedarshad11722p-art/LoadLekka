@@ -117,6 +117,7 @@ async function dashboard(user, notice = '') {
   }
   const manage = location.hash === '#manage'
   const showDriverPayments = location.hash === '#driver-payments'
+  const showFinanceSummary = location.hash === '#finance-summary'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
   const languages = header.querySelector('.languages')
@@ -152,7 +153,16 @@ async function dashboard(user, notice = '') {
     location.hash = showDriverPayments ? '' : 'driver-payments'
     location.reload()
   }
-  actions.append(languages, link, payLink, logout)
+  const financeLink = node('a', t('ಹಣಕಾಸು ಸಾರಾಂಶ','Finance summary'))
+  financeLink.className = 'management-link'
+  financeLink.href = location.pathname + location.search + '#finance-summary'
+  financeLink.onclick = event => {
+    event.preventDefault()
+    location.hash = 'finance-summary'
+    location.reload()
+  }
+  if (showFinanceSummary) financeLink.setAttribute('aria-current', 'page')
+  actions.append(languages, link, payLink, financeLink, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
@@ -161,7 +171,7 @@ async function dashboard(user, notice = '') {
       toggle.focus()
     }
   }
-  if (manage || showDriverPayments) {
+  if (manage || showDriverPayments || showFinanceSummary) {
     const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
     back.className = 'management-link'
     back.href = location.pathname + location.search
@@ -210,6 +220,10 @@ async function dashboard(user, notice = '') {
     return
   }
   if (!manage) {
+    if (showFinanceSummary) {
+      title.textContent = financeLink.textContent
+      for (const language of languages.querySelectorAll('a')) language.hash = 'finance-summary'
+    }
     link.target = '_blank'
     link.rel = 'noopener'
     const filters = node('form')
@@ -232,7 +246,8 @@ async function dashboard(user, notice = '') {
     dates.hidden = true
     period.onchange = () => { dates.hidden = period.value !== 'custom' }
     const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply'))
-    filters.append(field(tractor, tractorFilter), field(t('ದಿನಾಂಕ (IST)','Load date (IST)'), period), apply, dates)
+    const dateLabel = showFinanceSummary ? t('ದಿನಾಂಕ (IST)','Date (IST)') : t('ಲೋಡ್ ದಿನಾಂಕ (IST)','Load date (IST)')
+    filters.append(field(tractor, tractorFilter), field(dateLabel, period), apply, dates)
     let applied = new URLSearchParams()
     function filterParams() {
       const params = new URLSearchParams()
@@ -260,9 +275,15 @@ async function dashboard(user, notice = '') {
         const slot = visible.get(load.id)
         if (slot) slot.replaceChildren(panels.loadPanel(load, report.history.filter(e => e.load_id === load.id)))
       }
-      expenses.replaceChildren(panels.summary(report))
+      expenses.replaceChildren(panels.fuelPanel(report))
     }
     async function refresh(params = applied) {
+      if (showFinanceSummary) {
+        const report = await api('owner/finance?' + params)
+        applied = params
+        register.replaceChildren(panels.summary(report))
+        return
+      }
       const records = await api('loads/register?' + params)
       applied = params
       visible = new Map()

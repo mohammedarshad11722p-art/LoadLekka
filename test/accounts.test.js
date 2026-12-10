@@ -86,12 +86,14 @@ test('sessions and driver assignment boundaries survive reopening the database',
   handler = await createAccountsHandler()
   const report = (await finance()).data
   assert.deepEqual(report.totals, {charge:200000,receipt:50000,payout:1250,fuel:1250,outstanding:150000,overpayment:0,miscellaneous:3050,dumping:8000})
+  assert.deepEqual(report.summary, { driverOutstanding: 0, operatingExpenses: 12300, netCash: 36450 })
   assert.equal(report.history.filter(entry => entry.load_id === load && ['miscellaneous', 'dumping'].includes(entry.kind)).length, 2)
   assert.equal(report.history.find(entry => entry.kind === 'miscellaneous').description, 'Extra loading help')
   assert.equal(report.history.find(entry => entry.kind === 'dumping').description, null)
   const loadDayReport = (await call('owner/finance?to=2026-01-02', null, owner)).data
   assert.equal(loadDayReport.history.length, 4)
   assert.equal(loadDayReport.totals.dumping, 0)
+  assert.equal(loadDayReport.summary.netCash, 0)
   assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.totals.receipt, 0)
   await finance({...receipt, amount:'1500', request_id:randomUUID()})
   assert.equal((await finance()).data.loads[0].outstanding, 0)
@@ -113,7 +115,10 @@ test('sessions and driver assignment boundaries survive reopening the database',
   const [paidLoad] = (await call('loads', null, one)).data
   assert.equal(paidLoad.driver_pay, 10000)
   assert.equal(paidLoad.driver_paid, 3750)
-  const [ownerPayLoad] = (await finance()).data.loads
+  const ownerFinance = (await finance()).data
+  assert.equal(ownerFinance.summary.driverOutstanding, 6250)
+  assert.equal(ownerFinance.totals.payout, 3750)
+  const [ownerPayLoad] = ownerFinance.loads
   assert.equal(ownerPayLoad.driver, drivers.find(driver => driver.id === link.driver).name)
   assert.equal(ownerPayLoad.driver_id, link.driver)
   assert.equal(ownerPayLoad.tractor_id, link.tractor)
