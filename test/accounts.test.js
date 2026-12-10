@@ -72,7 +72,26 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await finance({...receipt, kind:'fuel'})).status, 400)
   assert.equal((await finance({...receipt, kind:'payout', load:null, ...link})).status, 400)
   assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.history.length, 2)
-  assert.deepEqual((await finance()).data.totals, {charge:200000,receipt:50000,payout:1250,fuel:1250,outstanding:150000,overpayment:0})
+  for (const [kind, amount] of [['miscellaneous', '30.50'], ['dumping', '80']]) {
+    const expense = { ...receipt, kind, amount, request_id: randomUUID() }
+    if (kind === 'miscellaneous') {
+      expense.description = '  Extra loading help  '
+      assert.equal((await finance({ ...expense, description: 'x'.repeat(501) })).status, 400)
+    }
+    assert.equal((await finance({ ...expense, load: null })).status, 400)
+    assert.equal((await finance(expense)).status, 200)
+    assert.equal((await finance(expense)).status, 200)
+    assert.equal((await finance({ ...expense, amount: '99' })).status, 409)
+  }
+  handler = await createAccountsHandler()
+  const report = (await finance()).data
+  assert.deepEqual(report.totals, {charge:200000,receipt:50000,payout:1250,fuel:1250,outstanding:150000,overpayment:0,miscellaneous:3050,dumping:8000})
+  assert.equal(report.history.filter(entry => entry.load_id === load && ['miscellaneous', 'dumping'].includes(entry.kind)).length, 2)
+  assert.equal(report.history.find(entry => entry.kind === 'miscellaneous').description, 'Extra loading help')
+  assert.equal(report.history.find(entry => entry.kind === 'dumping').description, null)
+  const loadDayReport = (await call('owner/finance?to=2026-01-02', null, owner)).data
+  assert.equal(loadDayReport.history.length, 4)
+  assert.equal(loadDayReport.totals.dumping, 0)
   assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.totals.receipt, 0)
   await finance({...receipt, amount:'1500', request_id:randomUUID()})
   assert.equal((await finance()).data.loads[0].outstanding, 0)
