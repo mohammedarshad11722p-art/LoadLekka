@@ -85,6 +85,8 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await call(reviewPath, draft, one)).status, 403)
   assert.deepEqual((await call(register + '?to=2026-01-01', null, owner)).data, [])
   assert.deepEqual((await call(register + '?tractor=9999', null, owner)).data, [])
+  assert.equal((await call(reviewPath, { ...draft, customer: '   ' }, owner)).status, 400)
+  assert.equal((await call(reviewPath, { ...draft, material: '', reviewed: false }, owner)).status, 400)
   assert.equal((await call(reviewPath, draft, owner)).data.version, 1)
   assert.equal((await call(reviewPath, draft, owner)).status, 409)
   handler = await createAccountsHandler()

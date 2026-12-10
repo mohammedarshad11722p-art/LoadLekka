@@ -53,3 +53,13 @@ section button { margin:4px; }
 .load-record form { margin-top:20px; }
 .load-record textarea { font:inherit; padding:10px; min-height:5em; resize:vertical; }
 .load-record input[type="checkbox"] { width:24px; min-height:24px; }
+
+.review-footer { display:grid; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+.review-save-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+.review-save-row p { margin:0; }
+.review-save-row button { margin:0; }
+
+.load-record[data-review-status] { padding:clamp(12px,3vw,22px); border:1px solid var(--review-border); border-inline-start-width:4px; border-radius:12px; background:var(--review-background); }
+.load-record[data-review-status="pending"] { --review-border:#c38b36; --review-background:#fff4df; }
+.load-record[data-review-status="reviewed"] { --review-border:#6e9b78; --review-background:#eaf5eb; }
+.load-record[data-review-status="past"] { --review-border:#dbc779; --review-background:#fffbe6; }

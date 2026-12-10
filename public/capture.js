@@ -1,12 +1,19 @@
+export const istDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 const localTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) + ' IST'
 
 export function recentLoads(records, node, t, reviewForm) {
   const list = node('section')
   list.append(node('h2', reviewForm ? t('ಲೋಡ್ ದಾಖಲೆ','Load register') : t('ಇತ್ತೀಚಿನ ಲೋಡ್‌ಗಳು','Recent loads')))
   if (!records.length) list.append(node('p', t('ಇನ್ನೂ ಲೋಡ್‌ಗಳಿಲ್ಲ.','No loads yet.')))
+  const today = istDay.format(new Date())
   for (const load of records) {
     const details = node('article')
     details.className = 'load-record'
+    if (reviewForm) {
+      details.dataset.reviewStatus = load.load_day === today
+        ? (load.reviewed ? 'reviewed' : 'pending')
+        : 'past'
+    }
     details.append(node('h3', '#' + load.id + ' · ' + load.tractor),
       node('p', t('ಚಾಲಕ','Driver') + ' · ' + load.driver),
       node('p', t('ಫೋಟೋ ತೆಗೆದ ಸಮಯ','Captured') + ' · ' + localTime(load.captured_at)))
