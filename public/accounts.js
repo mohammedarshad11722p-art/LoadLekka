@@ -39,29 +39,6 @@ function field(label, control) {
 }
 function reviewForm(load) {
   const form = node('form')
-  form.append(node('h4', t('ಧ್ವನಿ ಟಿಪ್ಪಣಿ','Voice note')))
-  if (load.transcript) form.append(node('p', t('ಕನ್ನಡ ಪಠ್ಯ','Kannada transcript') + ' · ' + load.transcript))
-  if (load.translation) form.append(node('p', t('ಇಂಗ್ಲಿಷ್ ಅನುವಾದ','English translation') + ' · ' + load.translation))
-  if (load.status !== 'ready') {
-    const info = node('p', !load.speechEnabled ? t('ಸ್ವಯಂಚಾಲಿತ ಅನುವಾದ ಆಫ್ ಆಗಿದೆ','Automatic translation is off') :
-      load.status === 'processing' ? t('ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ','Processing voice note') :
-      load.status === 'failed' ? t('ಪ್ರಕ್ರಿಯೆ ವಿಫಲವಾಗಿದೆ','Voice processing failed') : t('ಇನ್ನೂ ಸಂಸ್ಕರಿಸಿಲ್ಲ','Awaiting processing'))
-    info.setAttribute('role','status')
-    form.append(info)
-    if (load.speechEnabled && load.status !== 'processing') {
-      const retry = node('button',t('ಪ್ರಕ್ರಿಯೆ ಪ್ರಾರಂಭಿಸಿ','Process voice note'))
-      retry.type = 'button'
-      retry.onclick = async () => {
-        retry.disabled = true
-        try {
-          const result = await api('loads/' + load.id + '/speech', {})
-          info.textContent = result.status === 'ready' ? t('ಸಿದ್ಧವಾಗಿದೆ. ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.','Ready. Refresh to see the translation.') :
-            t('ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ','Try again')
-        } catch (e) { info.textContent = e.message } finally { retry.disabled = false }
-      }
-      form.append(retry)
-    }
-  }
   for (const [name, label] of [
     ['customer', t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name')], ['material', t('ಸಾಮಗ್ರಿ','Material')],
     ['quantity', t('ಪ್ರಮಾಣ','Quantity')], ['summary', t('ಸಾರಾಂಶ','Summary')]
@@ -70,12 +47,6 @@ function reviewForm(load) {
     control.name = name
     control.maxLength = name === 'summary' ? 1200 : 200
     control.value = load[name] || ''
-    if (load.suggested?.[name]) {
-      const suggestion = node('button', t('ಸಲಹೆ ಬಳಸಿ','Use suggestion') + ' · ' + load.suggested[name])
-      suggestion.type = 'button'
-      suggestion.onclick = () => { control.value = load.suggested[name].slice(0,control.maxLength) }
-      form.append(suggestion)
-    }
     form.append(field(label, control))
   }
   const reviewed = input('reviewed', 'checkbox')

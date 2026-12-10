@@ -18,7 +18,7 @@ Open [http://localhost:3000/health](http://localhost:3000/health). Expect HTTP 2
 
 ## Environment
 
-The health endpoint needs no credentials. When the business API is enabled, copy `.env.example` to `.env` and replace the owner password placeholder with a unique password. Leave speech disabled until you choose to configure it. Keep credentials in `.env` locally or Render environment settings. Use the Render-provided port on the host.
+The health endpoint needs no credentials. When the business API is enabled, copy `.env.example` to `.env` and replace the owner password placeholder with a unique password. Keep credentials in `.env` locally or Render environment settings. Use the Render-provided port on the host.
 
 ## First Git and HTTPS deployment
 
@@ -27,10 +27,10 @@ Run each checkpoint in order and verify the output before continuing. The assist
 1. In Mac Terminal, enter the LoadLekka folder and run `git init -b main` followed by `git status --short --branch`. This creates the repository and lists files. Expect `## No commits yet on main`. The working tree may also contain early business API files. Keep the first commit scoped to the verified foundation.
 2. Run `git add -- .env.example .github/workflows/ci.yml .gitignore CHANGELOG.md README.md ROADMAP.md index.js package.json test/health.test.js` and `git diff --cached --name-only`. Confirm the listed files match that set and exclude `.env`, data, and business work in progress. Run `git commit -m "chore: initialize LoadLekka foundation"`. Expect a commit hash and the staged files in the commit summary.
 3. In GitHub, create an empty public repository named `LoadLekka` with no starter files. Copy its HTTPS remote URL. In Terminal run `git remote add origin <HTTPS-URL>` with the actual URL, then `git push -u origin main`. Confirm the commit on GitHub and a green check in **Actions**.
-4. In Render, choose **New → Web Service**, connect the GitHub repository and select `main`. Select Node and the Free instance. Set the build command to `npm run check && npm test`, the start command to `npm start`, and the health check path to `/health`. Use Node 24 via the `NODE_VERSION` environment setting. Select **After CI Checks Pass** for auto-deploy if available. The build command also gates deployment on tests. The foundation needs no database or speech credentials.
+4. In Render, choose **New → Web Service**, connect the GitHub repository and select `main`. Select Node and the Free instance. Set the build command to `npm run check && npm test`, the start command to `npm start`, and the health check path to `/health`. Use Node 24 via the `NODE_VERSION` environment setting. Select **After CI Checks Pass** for auto-deploy if available. The build command also gates deployment on tests. The foundation needs no database credentials.
 5. Trigger the deployment and check **Events** and **Logs**. Open `https://<service>.onrender.com/health`. Expect the same success response as locally. Record the live URL and deployed commit hash before starting the next phase.
 
-Render Free can sleep when idle. Business data and media will use Turso so they persist independently of Render's filesystem. The Turso free tier has quotas. Kannada speech is a separate, optional cloud service that can incur usage charges.
+Render Free can sleep when idle. Business data and media will use Turso so they persist independently of Render's filesystem. The Turso free tier has quotas.
 
 ## Guided update and rollback
 
@@ -64,9 +64,7 @@ Sign in as owner and open the load register. Under each load review, use **Load 
 
 ### Kannada voice notes
 
-With speech disabled, drivers can still save recordings and owners can play them and enter reviews manually. With the optional Google integration configured, a new submission starts processing after the load is saved. Refresh the owner register to see the Kannada transcript and English translation. Use a suggested field value to copy it into the review, edit it, then save. Use **Process voice note** on older recordings or failed attempts. A translation retry reuses the saved transcript.
-
-Enabling the integration sends the recording to Google Cloud Speech-to-Text and the transcript to Cloud Translation. Both can incur usage charges. To opt in, configure both APIs for your project, grant the service account permission to recognize audio and translate text, store its credentials privately in GOOGLE_CREDENTIALS_JSON, and set SPEECH_PROVIDER to google. Verify the selected recognition region and model support Kannada and your recorded audio format. Leave SPEECH_PROVIDER disabled for local testing without cloud charges.
+Drivers can record Kannada voice notes with each load. Owners can play the recording and enter the review details manually.
 
 ### Release checklist
 
