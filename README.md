@@ -73,3 +73,7 @@ Drivers can record Kannada voice notes with each load. Owners can play the recor
 3. Tag the verified merge commit as `v1.0.0` and push the tag to GitHub.
 
 For a rollback, record the failing commit and identify the last working commit in Render. If dashboard rollback is unavailable, deploy a reviewed revert through the normal PR workflow. Keep the existing Turso database and credentials connected. After restoring the application, check health and reopen an existing load to confirm its data and media are accessible.
+
+### Load addresses and maps
+
+Open a saved load to see its address and a Google Maps link. To display an approximate address, set `GEOAPIFY_API_KEY` in the server environment or local `.env` and restart the service. LoadLekka sends the captured coordinates to Geoapify when an authorized viewer scrolls to the load's location. The map link uses the captured coordinates and remains available when address lookup fails.
