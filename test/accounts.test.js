@@ -95,7 +95,7 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(loadDayReport.totals.dumping, 0)
   assert.equal(loadDayReport.summary.netCash, 0)
   assert.equal((await call('owner/finance?to=2026-01-02', null, owner)).data.totals.receipt, 0)
-  await finance({...receipt, amount:'1500', request_id:randomUUID()})
+  assert.equal((await finance({...receipt, amount:'1500', expected_outstanding:150000, request_id:randomUUID()})).status, 200)
   assert.equal((await finance()).data.loads[0].outstanding, 0)
   await finance({...receipt, amount:'0.50', request_id:randomUUID()})
   assert.equal((await finance()).data.loads[0].overpayment, 50)
@@ -174,6 +174,30 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.deepEqual((await call(audioPath, null, owner, 'bytes=-3')).data, sound.subarray(-3))
   assert.equal((await call(audioPath, null, owner, 'bytes=9999-')).status, 416)
   assert.equal((await call(audioPath, null, two, 'bytes=0-1')).status, 404)
+  form.set('requestId', randomUUID())
+  const settlementLoad = (await call('loads', form, one)).data.id
+  assert.equal((await finance({ kind: 'charge', load: settlementLoad, amount: '2000' })).status, 200)
+  const partialReceipt = { ...receipt, load: settlementLoad, amount: '500', expected_outstanding: 200000, request_id: randomUUID() }
+  assert.equal((await finance(partialReceipt)).status, 200)
+  assert.ok((await finance()).data.loads.some(row => row.id === settlementLoad && row.outstanding === 150000))
+  const finalReceipt = { ...partialReceipt, amount: '1300', accept_as_final: true, request_id: randomUUID() }
+  assert.equal((await finance(finalReceipt)).status, 409)
+  finalReceipt.expected_outstanding = 150000
+  const competingReceipt = { ...finalReceipt, request_id: randomUUID() }
+  const results = await Promise.all([finance(finalReceipt), finance(competingReceipt)])
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409])
+  handler = await createAccountsHandler()
+  assert.equal((await finance(results[0].status === 200 ? finalReceipt : competingReceipt)).status, 200)
+  assert.equal((await finance({ ...partialReceipt, request_id: randomUUID() })).status, 409)
+  assert.equal((await finance({ kind: 'charge', load: settlementLoad, amount: '2000' })).status, 409)
+  const settledReport = (await finance()).data
+  const settledLoad = settledReport.loads.find(row => row.id === settlementLoad)
+  assert.equal(settledLoad.charge, 200000)
+  assert.equal(settledLoad.final_charge, 180000)
+  assert.equal(settledLoad.received, 180000)
+  assert.equal(settledLoad.outstanding, 0)
+  assert.equal(settledReport.totals.charge, 380000)
+  assert.equal(settledReport.totals.receipt, 380050)
   await setup({ action: 'unassign', ...link })
   assert.deepEqual((await call('driver', null, one)).data.tractors, [])
   await call('logout', {}, one)
