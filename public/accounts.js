@@ -122,6 +122,7 @@ async function dashboard(user, notice = '') {
   const manage = location.hash === '#manage'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
+  const languages = header.querySelector('.languages')
   header.querySelector('.owner-profile')?.remove()
   const profile = node('div')
   profile.className = 'owner-profile'
@@ -146,7 +147,7 @@ async function dashboard(user, notice = '') {
   }
   link.className = 'management-link'
   link.href = location.pathname + location.search + (manage ? '' : '#manage')
-  actions.append(link, logout)
+  actions.append(languages, link, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
