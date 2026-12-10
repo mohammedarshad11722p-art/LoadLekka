@@ -268,7 +268,8 @@ async function dashboard(user, notice = '') {
     const expenses = node('div')
     main.append(filters, register, expenses)
     let visible = new Map()
-    const panels = financePanels({ data, api, node, input, select, field, t, afterSave: refreshFinance })
+    const panels = financePanels({ data, api, node, input, select, field, t,
+      afterSave: showFinanceSummary ? refresh : refreshFinance })
     async function refreshFinance() {
       const report = await api('owner/finance?' + applied)
       for (const load of report.loads) {

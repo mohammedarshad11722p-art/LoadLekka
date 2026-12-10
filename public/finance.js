@@ -1,4 +1,5 @@
 export const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value / 100)
+const istDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
 
 export function financePanels({ data, api, node, input, select, field, t, afterSave }) {
   const labels = {
@@ -14,7 +15,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     const amount = input('amount','number')
     amount.step = '0.01'
     const day = input('day','date')
-    day.value = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata', year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+    day.value = istDay.format(new Date())
     const dateField = field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'),day)
     const description = node('textarea')
     description.name = 'description'
@@ -68,9 +69,12 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     for (const key of ['charge','received','outstanding','overpayment']) {
       if (load[key] !== null) panel.append(node('p', (key === 'received' ? labels.receipt : labels[key]) + ' · ' + money(load[key])))
     }
+    if (load.settled) panel.append(node('p', t('ಅಂತಿಮವಾಗಿ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Final settled amount') + ' · ' + money(load.final_charge)))
+    const kinds = ['charge','driver_pay','miscellaneous','dumping']
+    if (load.settled) kinds.shift()
     panel.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
       t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
-      history(entries),entryForm(['charge','receipt','driver_pay','miscellaneous','dumping'],load))
+      history(entries),entryForm(kinds,load))
     panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)), panel.querySelector('ul'))
     if (load.driver_pay !== null && load.driver_paid > load.driver_pay) {
       panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
@@ -83,7 +87,59 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     panel.append(node('h2',labels.fuel),entryForm(['fuel']),history(report.entries.filter(e => e.kind === 'fuel' || !e.load_id)))
     return panel
   }
-  function summary({ totals, summary }) {
+  function receiptForm(load) {
+    const form = node('form')
+    const amount = input('amount', 'number')
+    amount.min = '0.01'
+    amount.step = '0.01'
+    const day = input('day', 'date')
+    day.value = istDay.format(new Date())
+    const keepOpen = t('ಉಳಿದ ಬಾಕಿಯನ್ನು ತೆರೆದಿಡಿ','Keep the remaining balance open')
+    const acceptFinal = t('ಈ ಪಾವತಿಯನ್ನು ಅಂತಿಮವಾಗಿ ಒಪ್ಪಿಕೊಳ್ಳಿ','Accept this payment as final')
+    const decision = select('short_payment', [{ id: 'open', name: keepOpen }, { id: 'final', name: acceptFinal }])
+    const shortPayment = node('div')
+    const remaining = node('p')
+    shortPayment.append(field(t('ಒಪ್ಪಿದ ಮೊತ್ತ ಪೂರ್ತಿಯಾಗಿಲ್ಲ','Agreed amount not met'), decision), remaining)
+    function updateDecision() {
+      const paid = Math.round(amount.valueAsNumber * 100)
+      const isShort = paid > 0 && paid < load.outstanding
+      shortPayment.hidden = decision.disabled = !isShort
+      if (!isShort) decision.value = 'open'
+      remaining.textContent = decision.value === 'final'
+        ? t('ಅಂತಿಮವಾಗಿ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Final settled amount') + ' · ' + money(load.received + paid)
+        : t('ಉಳಿದ ಬಾಕಿ','Remaining balance') + ' · ' + money(load.outstanding - paid)
+    }
+    amount.oninput = updateDecision
+    decision.onchange = updateDecision
+    updateDecision()
+    const save = node('button', t('ಗ್ರಾಹಕರ ಪಾವತಿ ಉಳಿಸಿ','Record customer receipt'))
+    const status = node('p')
+    status.setAttribute('role', 'status')
+    form.append(field(t('ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ (₹)','Amount received (₹)'), amount),
+      field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'), day), shortPayment, save, status)
+    const requestId = crypto.randomUUID()
+    form.onsubmit = async event => {
+      event.preventDefault()
+      save.disabled = true
+      const fields = Object.fromEntries(new FormData(form))
+      try {
+        await api('owner/finance', { kind: 'receipt', load: load.id, amount: fields.amount, day: fields.day,
+          expected_outstanding: load.outstanding, accept_as_final: fields.short_payment === 'final', request_id: requestId })
+      } catch (error) {
+        status.textContent = error.message
+        save.disabled = false
+        return
+      }
+      status.textContent = t('ಪಾವತಿ ಉಳಿಸಲಾಗಿದೆ','Receipt saved')
+      try {
+        await afterSave()
+      } catch {
+        status.textContent = t('ಪಾವತಿ ಉಳಿಸಲಾಗಿದೆ. ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.','Receipt saved. Refresh to see the updated balance.')
+      }
+    }
+    return form
+  }
+  function summary({ totals, summary, loads }) {
     const { driverOutstanding, operatingExpenses, netCash } = summary
     const result = node('section')
     result.append(node('h2', t('ನಿವ್ವಳ ನಗದು','Net cash gain') + ' · ' + money(netCash)),
@@ -97,12 +153,25 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     cash.append(node('p', t('ಒಟ್ಟು ಕಾರ್ಯಾಚರಣೆಯ ವೆಚ್ಚ','Total operating expenses') + ' · ' + money(operatingExpenses)))
     const balances = node('section')
     balances.append(node('h2', t('ಲೋಡ್ ದಿನಾಂಕದ ಪ್ರಕಾರ','By load date')),
-      node('p', labels.charge + ' · ' + money(totals.charge)),
+      node('p', t('ಗ್ರಾಹಕರ ಶುಲ್ಕಗಳು ಮತ್ತು ಅಂತಿಮ ಮೊತ್ತಗಳು','Customer charges and settlements') + ' · ' + money(totals.charge)),
       node('p', labels.outstanding + ' · ' + money(totals.outstanding)),
       node('p', labels.overpayment + ' · ' + money(totals.overpayment)),
       node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಬೇಕಾದ ಬಾಕಿ','Driver pay outstanding') + ' · ' + money(driverOutstanding)))
+    const unpaid = node('section')
+    unpaid.append(node('h2', t('ಪಾವತಿ ಬಾಕಿಯಿರುವ ಲೋಡ್‌ಗಳು','Unpaid loads')))
+    const unpaidLoads = loads.filter(load => load.outstanding > 0)
+    if (!unpaidLoads.length) unpaid.append(node('p', t('ಪಾವತಿ ಬಾಕಿಯಿರುವ ಲೋಡ್‌ಗಳಿಲ್ಲ.','No unpaid loads match these filters.')))
+    for (const load of unpaidLoads) {
+      const card = node('section')
+      const heading = ['#' + load.id, load.load_day, load.tractor, load.customer].filter(Boolean).join(' · ')
+      card.append(node('h3', heading),
+        node('p', labels.charge + ' · ' + money(load.charge)),
+        node('p', t('ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Already received') + ' · ' + money(load.received)),
+        node('p', labels.outstanding + ' · ' + money(load.outstanding)), receiptForm(load))
+      unpaid.append(card)
+    }
     const panel = node('div')
-    panel.append(result, cash, balances)
+    panel.append(result, cash, balances, unpaid)
     return panel
   }
   function driverPayments(loads, range) {
