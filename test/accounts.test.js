@@ -78,6 +78,44 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await finance()).data.loads[0].outstanding, 0)
   await finance({...receipt, amount:'0.50', request_id:randomUUID()})
   assert.equal((await finance()).data.loads[0].overpayment, 50)
+  assert.equal((await call('driver/pay', null, owner)).status, 403)
+  assert.equal((await call('owner/finance', {kind:'driver_pay', load, amount:'100'}, one)).status, 403)
+  const beforePromise = (await call('driver/pay', null, one)).data
+  assert.equal((await finance({kind:'driver_pay', load, amount:'100'})).status, 200)
+  const { paid, due, today } = (await call('driver/pay', null, one)).data
+  assert.equal(paid, beforePromise.paid)
+  assert.equal(due, 8750)
+  assert.equal((await finance({kind:'payout', load, amount:'25', day:today, request_id:randomUUID()})).status, 200)
+  const driverTotals = (await call('driver/pay', null, one)).data
+  assert.equal(driverTotals.due, 6250)
+  assert.equal(driverTotals.paid, 3750)
+  assert.equal((await call('driver/pay', null, two)).data.due, 0)
+  assert.equal((await call('driver/pay', null, two)).data.paid, 0)
+  const [paidLoad] = (await call('loads', null, one)).data
+  assert.equal(paidLoad.driver_pay, 10000)
+  assert.equal(paidLoad.driver_paid, 3750)
+  const [ownerPayLoad] = (await finance()).data.loads
+  assert.equal(ownerPayLoad.driver, drivers.find(driver => driver.id === link.driver).name)
+  assert.equal(ownerPayLoad.driver_id, link.driver)
+  assert.equal(ownerPayLoad.tractor_id, link.tractor)
+  assert.equal(ownerPayLoad.driver_paid, 3750)
+  const settlement = { kind:'settle_driver_amount', tractor:link.tractor, driver:link.driver,
+    amount:6250, count:1, request_id:randomUUID() }
+  assert.equal((await call('owner/finance', settlement, one)).status, 403)
+  assert.equal((await finance(settlement)).status, 400)
+  assert.equal((await finance({...settlement, amount:6000, payment:2000})).status, 409)
+  const partial = {...settlement, payment:2000, request_id:randomUUID()}
+  assert.equal((await finance({...partial, from:'2026-01-03', to:'2026-01-09'})).status, 409)
+  partial.from = '2026-01-01'
+  partial.to = '2026-01-07'
+  assert.equal((await finance(partial)).status, 200)
+  assert.equal((await finance(partial)).status, 200)
+  assert.equal((await call('driver/pay', null, one)).data.due, 4250)
+  settlement.amount = settlement.payment = 4250
+  assert.equal((await finance(settlement)).status, 200)
+  assert.equal((await finance(settlement)).status, 200)
+  assert.equal((await call('driver/pay', null, one)).data.due, 0)
+  assert.equal((await call('driver/pay', null, one)).data.paid, 10000)
   const register = 'loads/register'
   const reviewPath = 'loads/' + recent[0].id + '/review'
   const draft = { customer: 'Ravi', material: 'Sand', quantity: '', summary: 'Morning delivery', reviewed: true, version: 0 }

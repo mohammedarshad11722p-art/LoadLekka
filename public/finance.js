@@ -1,10 +1,12 @@
+export const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value / 100)
+
 export function financePanels({ data, api, node, input, select, field, t, afterSave }) {
   const labels = {
+    driver_pay: t('ಚಾಲಕರಿಗೆ ನಿಗದಿತ ಮೊತ್ತ','Driver payout (amount owed)'),
     charge: t('ಒಪ್ಪಿದ ಮೊತ್ತ','Agreed charge'), receipt: t('ಗ್ರಾಹಕರ ಪಾವತಿ','Customer receipt'),
-    payout: t('ಚಾಲಕರಿಗೆ ಪಾವತಿ','Driver payout'), fuel: t('ಇಂಧನ ವೆಚ್ಚ','Fuel expense'),
-    outstanding: t('ಬಾಕಿ','Outstanding'), overpayment: t('ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Overpayment')
+    payout: t('ಚಾಲಕರಿಗೆ ಪಾವತಿ','Record driver payment'), fuel: t('ಇಂಧನ ವೆಚ್ಚ','Fuel expense'),
+    outstanding: t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer outstanding'), overpayment: t('ಗ್ರಾಹಕರ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Customer overpayment')
   }
-  const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value / 100)
   function entryForm(kinds, load) {
     const form = node('form')
     const kind = select('kind', kinds.map(id => ({id,name:labels[id]})))
@@ -14,15 +16,16 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     day.value = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata', year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
     const dateField = field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'),day)
     const button = node('button',t('ಉಳಿಸಿ','Save entry'))
-    if (load) form.append(field(t('ವಹಿವಾಟಿನ ಪ್ರಕಾರ','Entry type'),kind))
+    if (load && kinds.length > 1) form.append(field(t('ವಹಿವಾಟಿನ ಪ್ರಕಾರ','Entry type'),kind))
     form.append(field(t('ಮೊತ್ತ (₹)','Amount (₹)'),amount),dateField)
     if (!load) form.append(field(t('ಟ್ರ್ಯಾಕ್ಟರ್','Tractor'), select('tractor',data.tractors)))
     const status = node('p')
     status.setAttribute('role','status')
     form.append(button, status)
     function update() {
-      dateField.hidden = day.disabled = kind.value === 'charge'
-      amount.min = kind.value === 'charge' ? '0' : '0.01'
+      const setsAmount = kind.value === 'charge' || kind.value === 'driver_pay'
+      dateField.hidden = day.disabled = setsAmount
+      amount.min = setsAmount ? '0' : '0.01'
     }
     kind.onchange = update
     update()
@@ -42,7 +45,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
   }
   function history(entries) {
     const list = node('ul')
-    for (const e of entries) list.append(node('li', [e.day, labels[e.kind], money(e.amount), e.tractor, e.driver].filter(Boolean).join(' · ')))
+    for (const e of entries) list.append(node('li', [e.day, e.kind === 'payout' ? t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') : labels[e.kind], money(e.amount), e.tractor, e.driver].filter(Boolean).join(' · ')))
     return list
   }
   function loadPanel(load, entries) {
@@ -53,7 +56,14 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     for (const key of ['charge','received','outstanding','overpayment']) {
       if (load[key] !== null) panel.append(node('p', (key === 'received' ? labels.receipt : labels[key]) + ' · ' + money(load[key])))
     }
-    panel.append(history(entries),entryForm(['charge','receipt','payout'],load))
+    panel.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
+      t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
+      history(entries),entryForm(['charge','receipt','driver_pay'],load))
+    panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)), panel.querySelector('ul'))
+    if (load.driver_pay !== null && load.driver_paid > load.driver_pay) {
+      panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
+        money(load.driver_paid - load.driver_pay)), panel.querySelector('ul'))
+    }
     return panel
   }
   function summary(report) {
@@ -63,5 +73,70 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     panel.append(node('h2',labels.fuel),entryForm(['fuel']),history(report.entries.filter(e => e.kind === 'fuel' || !e.load_id)))
     return panel
   }
-  return { loadPanel, summary }
+  function driverPayments(loads, range) {
+    const panel = node('section')
+    panel.append(node('h2', t('ಚಾಲಕರ ಪಾವತಿಗಳು','Driver payments')))
+    if (!loads.length) panel.append(node('p', t('ಲೋಡ್‌ಗಳು ಇಲ್ಲ','No loads match these filters.')))
+    if (loads.some(load => !Number.isSafeInteger(load.driver_id) ||
+      !Number.isSafeInteger(load.tractor_id) || !Number.isSafeInteger(load.driver_paid) ||
+      typeof load.driver !== 'string' || !Object.hasOwn(load, 'driver_pay'))) {
+      const error = node('p', t('ಪಾವತಿ ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ. ಸರ್ವರ್ ಮರುಪ್ರಾರಂಭಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+        'Payment details are unavailable. Restart the LoadLekka server and refresh.'))
+      error.setAttribute('role', 'alert')
+      panel.append(error)
+      return panel
+    }
+    const groups = new Map()
+    for (const load of loads) {
+      const key = load.tractor_id + ':' + load.driver_id
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(load)
+    }
+    for (const records of groups.values()) {
+      const [first] = records
+      const group = node('section')
+      const agreed = records.reduce((sum, load) => sum + (load.driver_pay ?? 0), 0)
+      const recordedPaid = records.reduce((sum, load) => sum + load.driver_paid, 0)
+      const balances = records.map(load => Math.max(0, (load.driver_pay ?? 0) - load.driver_paid))
+      const amount = balances.reduce((sum, due) => sum + due, 0)
+      const count = balances.filter(due => due > 0).length
+      group.append(node('h3', first.tractor + ' · ' + first.driver),
+        node('p', t('ಒಟ್ಟು ನಿಗದಿತ ಮೊತ್ತ','Total agreed pay') + ' · ' + money(agreed)),
+        node('p', t('ಪಾವತಿಸಿದ ಮೊತ್ತ','Amount paid') + ' · ' + money(recordedPaid)),
+        node('p', t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(amount)),
+        node('p', t('ಪಾವತಿ ಬಾಕಿ ಇರುವ ಲೋಡ್‌ಗಳು','Loads awaiting payment') + ' · ' + count))
+      const overpaid = records.reduce((sum, load) => sum +
+        (load.driver_pay === null ? 0 : Math.max(0, load.driver_paid - load.driver_pay)), 0)
+      if (overpaid) group.append(node('p', t('ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Overpaid across loads') + ' · ' + money(overpaid)))
+      if (count) {
+        const form = node('form')
+        const payment = input('payment', 'number')
+        payment.min = '0.01'
+        payment.max = (amount / 100).toFixed(2)
+        payment.step = '0.01'
+        payment.placeholder = payment.max
+        const pay = node('button', t('ಪಾವತಿ ದಾಖಲಿಸಿ','Record payment'))
+        const status = node('p')
+        status.setAttribute('role', 'status')
+        const requestId = crypto.randomUUID()
+        form.append(field(t('ಪಾವತಿ ಮೊತ್ತ (₹)','Payment amount (₹)'), payment), pay, status)
+        form.onsubmit = async event => {
+          event.preventDefault()
+          const paid = Math.round(Number(payment.value) * 100)
+          if (!confirm(t('ಪಾವತಿ ದಾಖಲಿಸಬೇಕೇ?', 'Record payment?') + ' ' + money(paid))) return
+          pay.disabled = true
+          payment.readOnly = true
+          try {
+            await api('owner/finance', { kind: 'settle_driver_amount', tractor: first.tractor_id,
+              driver: first.driver_id, amount, count, payment: paid, request_id: requestId, ...range })
+            await afterSave()
+          } catch (err) { status.textContent = err.message; pay.disabled = false }
+        }
+        group.append(form)
+      }
+      panel.append(group)
+    }
+    return panel
+  }
+  return { loadPanel, summary, driverPayments }
 }

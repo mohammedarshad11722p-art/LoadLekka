@@ -77,3 +77,7 @@ For a rollback, record the failing commit and identify the last working commit i
 ### Load addresses and maps
 
 Open a saved load to see its address and a Google Maps link. To display an approximate address, set `GEOAPIFY_API_KEY` in the server environment or local `.env` and restart the service. LoadLekka sends the captured coordinates to Geoapify when an authorized viewer scrolls to the load's location. The map link uses the captured coordinates and remains available when address lookup fails.
+
+### Driver pay
+
+Under a load, use **Driver payout (amount owed)** to set the agreed pay. In the owner’s profile menu, open **Driver payments**, find the tractor and driver, and enter the amount actually paid and choose **Record payment**. Partial payments apply to the oldest outstanding loads first. The driver panel shows total outstanding on loads with agreed pay and total received through today in IST.

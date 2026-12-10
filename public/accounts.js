@@ -1,4 +1,4 @@
-import { financePanels } from './finance.js'
+import { financePanels, money } from './finance.js'
 import { capturePanel, istDay, recentLoads } from './capture.js'
 const login = document.querySelector('#login')
 const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
@@ -107,10 +107,16 @@ async function dashboard(user, notice = '') {
       const choice = select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')
       main.append(field(tractor, choice), capturePanel(choice, node, t, notice => dashboard(user, notice)))
     }
-    main.append(recentLoads(await api('loads'), node, t))
+    const [pay, loads] = await Promise.all([api('driver/pay'), api('loads')])
+    const earnings = node('section')
+    earnings.append(node('h2', t('ನನ್ನ ಪಾವತಿಗಳು','My pay')),
+      node('p', t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(pay.due)),
+      node('p', t('ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ್ದು','Total received') + ' · ' + money(pay.paid)))
+    main.append(earnings, recentLoads(loads, node, t))
     return
   }
   const manage = location.hash === '#manage'
+  const showDriverPayments = location.hash === '#driver-payments'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
   const languages = header.querySelector('.languages')
@@ -138,7 +144,15 @@ async function dashboard(user, notice = '') {
   }
   link.className = 'management-link'
   link.href = location.pathname + location.search + (manage ? '' : '#manage')
-  actions.append(languages, link, logout)
+  const payLink = node('a', showDriverPayments ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಚಾಲಕರ ಪಾವತಿಗಳು','Driver payments'))
+  payLink.className = 'management-link'
+  payLink.href = location.pathname + location.search + (showDriverPayments ? '' : '#driver-payments')
+  payLink.onclick = event => {
+    event.preventDefault()
+    location.hash = showDriverPayments ? '' : 'driver-payments'
+    location.reload()
+  }
+  actions.append(languages, link, payLink, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
@@ -146,6 +160,54 @@ async function dashboard(user, notice = '') {
       setOpen(false)
       toggle.focus()
     }
+  }
+  if (manage || showDriverPayments) {
+    const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
+    back.className = 'management-link'
+    back.href = location.pathname + location.search
+    back.onclick = event => {
+      event.preventDefault()
+      location.hash = ''
+      location.reload()
+    }
+    title.before(back)
+  }
+  if (showDriverPayments) {
+    title.textContent = t('ಚಾಲಕರ ಪಾವತಿಗಳು','Driver payments')
+    link.target = '_blank'
+    link.rel = 'noopener'
+    for (const language of languages.querySelectorAll('a')) language.hash = 'driver-payments'
+    const filters = node('form')
+    filters.className = 'filters'
+    const from = input('from', 'date')
+    const to = input('to', 'date')
+    from.required = to.required = false
+    const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply'))
+    filters.append(field(t('ಆರಂಭ (IST)','From load date (IST)'), from),
+      field(t('ಅಂತ್ಯ (IST)','To load date (IST)'), to), apply)
+    const content = node('div')
+    main.append(filters, content)
+    let applied = new URLSearchParams()
+    const panels = financePanels({ data, api, node, input, select, field, t, afterSave: refreshPayments })
+    async function refreshPayments(range = applied) {
+      const report = await api('owner/finance?' + range)
+      applied = range
+      content.replaceChildren(panels.driverPayments(report.loads, Object.fromEntries(range)))
+    }
+    filters.onsubmit = async event => {
+      event.preventDefault()
+      apply.disabled = true
+      try {
+        await refreshPayments(new URLSearchParams(new FormData(filters)))
+        status.textContent = ''
+      } catch (err) {
+        status.textContent = err.message
+      } finally {
+        apply.disabled = false
+      }
+    }
+    await refreshPayments()
+    return
   }
   if (!manage) {
     link.target = '_blank'
