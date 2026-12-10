@@ -4,7 +4,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
   const labels = {
     driver_pay: t('ಚಾಲಕರಿಗೆ ನಿಗದಿತ ಮೊತ್ತ','Driver payout (amount owed)'),
     charge: t('ಒಪ್ಪಿದ ಮೊತ್ತ','Agreed charge'), receipt: t('ಗ್ರಾಹಕರ ಪಾವತಿ','Customer receipt'),
-    payout: t('ಚಾಲಕರಿಗೆ ಪಾವತಿ','Record driver payment'), fuel: t('ಇಂಧನ ವೆಚ್ಚ','Fuel expense'),
+    payout: t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid'), fuel: t('ಇಂಧನ ವೆಚ್ಚ','Fuel expense'),
     miscellaneous: t('ಇತರೆ ವೆಚ್ಚ','Miscellaneous amount'), dumping: t('ತ್ಯಾಜ್ಯ ವಿಲೇವಾರಿ ಶುಲ್ಕ','Dumping charges'),
     outstanding: t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer outstanding'), overpayment: t('ಗ್ರಾಹಕರ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Customer overpayment')
   }
@@ -55,8 +55,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
   function history(entries) {
     const list = node('ul')
     for (const entry of entries) {
-      const label = entry.kind === 'payout' ? t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') : labels[entry.kind]
-      const details = [entry.day, label, money(entry.amount), entry.description, entry.tractor, entry.driver]
+      const details = [entry.day, labels[entry.kind], money(entry.amount), entry.description, entry.tractor, entry.driver]
       list.append(node('li', details.filter(Boolean).join(' · ')))
     }
     return list
@@ -79,11 +78,31 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     }
     return panel
   }
-  function summary(report) {
+  function fuelPanel(report) {
     const panel = node('section')
-    panel.append(node('h2', t('ಒಟ್ಟು','Totals')))
-    for (const [key,value] of Object.entries(report.totals)) panel.append(node('p',labels[key] + ' · ' + money(value)))
     panel.append(node('h2',labels.fuel),entryForm(['fuel']),history(report.entries.filter(e => e.kind === 'fuel' || !e.load_id)))
+    return panel
+  }
+  function summary({ totals, summary }) {
+    const { driverOutstanding, operatingExpenses, netCash } = summary
+    const result = node('section')
+    result.append(node('h2', t('ನಿವ್ವಳ ನಗದು','Net cash gain') + ' · ' + money(netCash)),
+      node('p', t('ಗ್ರಾಹಕರಿಂದ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತದಿಂದ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ ಮೊತ್ತ ಮತ್ತು ದಾಖಲಿಸಿದ ವೆಚ್ಚಗಳನ್ನು ಕಳೆಯಲಾಗಿದೆ.',
+        'Customer receipts minus driver payments, fuel, miscellaneous expenses, and dumping charges.')))
+    const cash = node('section')
+    cash.append(node('h2', t('ವಹಿವಾಟಿನ ದಿನಾಂಕದ ಪ್ರಕಾರ','By transaction date')))
+    for (const key of ['receipt', 'payout', 'fuel', 'miscellaneous', 'dumping']) {
+      cash.append(node('p', labels[key] + ' · ' + money(totals[key])))
+    }
+    cash.append(node('p', t('ಒಟ್ಟು ಕಾರ್ಯಾಚರಣೆಯ ವೆಚ್ಚ','Total operating expenses') + ' · ' + money(operatingExpenses)))
+    const balances = node('section')
+    balances.append(node('h2', t('ಲೋಡ್ ದಿನಾಂಕದ ಪ್ರಕಾರ','By load date')),
+      node('p', labels.charge + ' · ' + money(totals.charge)),
+      node('p', labels.outstanding + ' · ' + money(totals.outstanding)),
+      node('p', labels.overpayment + ' · ' + money(totals.overpayment)),
+      node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಬೇಕಾದ ಬಾಕಿ','Driver pay outstanding') + ' · ' + money(driverOutstanding)))
+    const panel = node('div')
+    panel.append(result, cash, balances)
     return panel
   }
   function driverPayments(loads, range) {
@@ -151,5 +170,5 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     }
     return panel
   }
-  return { loadPanel, summary, driverPayments }
+  return { loadPanel, fuelPanel, summary, driverPayments }
 }
