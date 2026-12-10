@@ -1,5 +1,5 @@
 import { financePanels } from './finance.js'
-import { capturePanel, recentLoads } from './capture.js'
+import { capturePanel, istDay, recentLoads } from './capture.js'
 const login = document.querySelector('#login')
 const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
 const main = document.querySelector('main')
@@ -37,33 +37,53 @@ function field(label, control) {
   el.append(control)
   return el
 }
+function materialSelect(saved) {
+  const options = [
+    { id: 'Debris', name: t('ಕಟ್ಟಡದ ಅವಶೇಷಗಳು', 'Debris') },
+    { id: 'M-Sand', name: t('ಎಂ-ಸ್ಯಾಂಡ್', 'M-Sand') },
+    { id: 'P-Sand', name: t('ಪಿ-ಸ್ಯಾಂಡ್', 'P-Sand') },
+    { id: 'Jelly', name: t('ಜಲ್ಲಿ', 'Jelly (Crushed stone)') },
+    { id: 'Block', name: t('ಬ್ಲಾಕ್', 'Block') },
+    { id: 'Others', name: t('ಇತರೆ', 'Others') }
+  ]
+  if (saved && !options.some(option => option.id === saved)) {
+    options.push({ id: saved, name: saved })
+  }
+  const control = select('material', options, t('ಸಾಮಗ್ರಿ ಆಯ್ಕೆ ಮಾಡಿ', 'Select material'))
+  control.value = saved || ''
+  return control
+}
 function reviewForm(load) {
   const form = node('form')
-  for (const [name, label] of [
-    ['customer', t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name')], ['material', t('ಸಾಮಗ್ರಿ','Material')],
-    ['quantity', t('ಪ್ರಮಾಣ','Quantity')], ['summary', t('ಸಾರಾಂಶ','Summary')]
-  ]) {
-    const control = node(name === 'summary' ? 'textarea' : 'input')
-    control.name = name
-    control.maxLength = name === 'summary' ? 1200 : 200
-    control.value = load[name] || ''
-    form.append(field(label, control))
-  }
-  const reviewed = input('reviewed', 'checkbox')
-  reviewed.required = false
-  reviewed.checked = Boolean(load.reviewed)
+  const customer = input('customer')
+  customer.maxLength = 200
+  customer.value = load.customer || ''
+  form.append(field(t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name'), customer),
+    field(t('ಸಾಮಗ್ರಿ','Material'), materialSelect(load.material)))
   const submit = node('button', t('ವಿವರಗಳನ್ನು ಉಳಿಸಿ','Save review'))
-  const message = node('p', reviewed.checked ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ','Reviewed') : t('ಪರಿಶೀಲನೆ ಬಾಕಿ','Awaiting review'))
+  const message = node('p', load.reviewed ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ','Reviewed') : t('ಪರಿಶೀಲನೆ ಬಾಕಿ','Awaiting review'))
   message.setAttribute('role','status')
-  form.append(field(t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ','Mark reviewed'), reviewed), submit, message)
+  const footer = node('div')
+  footer.className = 'review-footer'
+  const saveRow = node('div')
+  saveRow.className = 'review-save-row'
+  saveRow.append(message, submit)
+  footer.append(saveRow)
+  form.append(footer)
   form.onsubmit = async event => {
     event.preventDefault()
+    customer.value = customer.value.trim()
+    if (!form.reportValidity()) return
     submit.disabled = true
-    const data = { ...Object.fromEntries(new FormData(form)), reviewed: reviewed.checked, version: load.version }
+    const data = { ...Object.fromEntries(new FormData(form)), quantity: load.quantity ?? '', summary: load.summary ?? '',
+      reviewed: true, version: load.version }
     try {
       const saved = await api('loads/' + load.id + '/review', data)
       load.version = saved.version
-      message.textContent = data.reviewed ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ · ಉಳಿಸಲಾಗಿದೆ','Reviewed · saved') : t('ವಿವರಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ','Details saved')
+      load.reviewed = true
+      const card = form.closest('.load-record')
+      if (card) card.dataset.reviewStatus = load.load_day === istDay.format(new Date()) ? 'reviewed' : 'past'
+      message.textContent = t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ · ಉಳಿಸಲಾಗಿದೆ','Reviewed · saved')
     } catch (e) { message.textContent = e.message } finally { submit.disabled = false }
   }
   return form
@@ -159,7 +179,7 @@ async function dashboard(user, notice = '') {
         if (from.value) params.set('from', from.value)
         if (to.value) params.set('to', to.value)
       } else if (period.value !== 'all') {
-        const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+        const today = istDay.format(new Date())
         const start = new Date(today + 'T00:00:00Z')
         start.setUTCDate(start.getUTCDate() - Number(period.value) + 1)
         params.set('from', start.toISOString().slice(0, 10))
