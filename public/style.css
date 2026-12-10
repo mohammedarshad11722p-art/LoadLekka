@@ -38,7 +38,18 @@ main :is(canvas,video,img) { max-height:60vh; object-fit:contain; }
 section button { margin:4px; }
 
 .load-record { border-top:1px solid var(--line); margin-top:16px; padding-top:12px; }
-.management-link { display:inline-block; background:var(--leaf); color:white; padding:10px 16px; border-radius:8px; margin:8px 0; }
+.owner-profile { position:relative; margin-inline-start:8px; }
+header:has(.owner-profile) .languages { margin-inline-start:auto; }
+.owner-profile > .profile-toggle { display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0; border-radius:50%; background:#c8e784; color:var(--ink); }
+.profile-toggle span { position:relative; display:block; width:20px; height:22px; }
+.profile-toggle span::before,.profile-toggle span::after { content:""; position:absolute; background:currentColor; }
+.profile-toggle span::before { width:8px; height:8px; top:2px; left:6px; border-radius:50%; }
+.profile-toggle span::after { width:18px; height:9px; bottom:2px; left:1px; border-radius:10px 10px 4px 4px; }
+.owner-actions[hidden] { display:none; }
+.owner-actions { position:absolute; z-index:2; inset-inline-end:0; top:calc(100% + 8px); width:min(260px,85vw); display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding:6px; background:#fffef9; border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 20px #193a2d25; }
+.management-link,.owner-actions button { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:8px 12px; text-align:start; background:transparent; color:var(--ink); border-radius:8px; text-decoration:none; font-weight:700; }
+.management-link:hover,.owner-actions button:hover { background:#eef3e7; }
+@media(max-width:420px) { header:has(.owner-profile) .brand b { display:none; } }
 .load-record form { margin-top:20px; }
 .load-record textarea { font:inherit; padding:10px; min-height:5em; resize:vertical; }
 .load-record input[type="checkbox"] { width:24px; min-height:24px; }

@@ -121,8 +121,40 @@ async function dashboard(user, notice = '') {
   }
   const manage = location.hash === '#manage'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
+  const header = document.querySelector('header')
+  header.querySelector('.owner-profile')?.remove()
+  const profile = node('div')
+  profile.className = 'owner-profile'
+  const toggle = node('button')
+  toggle.type = 'button'
+  toggle.className = 'profile-toggle'
+  toggle.append(node('span'))
+  toggle.setAttribute('aria-expanded', 'false')
+  toggle.setAttribute('aria-controls', 'owner-profile-actions')
+  toggle.setAttribute('aria-label', t('ಖಾತೆ','Profile'))
+  const actions = node('div')
+  actions.className = 'owner-actions'
+  actions.id = 'owner-profile-actions'
+  function setOpen(open) {
+    actions.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+  }
+  setOpen(false)
+  toggle.onclick = () => setOpen(actions.hidden)
+  document.body.onclick = event => {
+    if (!profile.contains(event.target)) setOpen(false)
+  }
   link.className = 'management-link'
   link.href = location.pathname + location.search + (manage ? '' : '#manage')
+  actions.append(link, logout)
+  profile.append(toggle, actions)
+  header.append(profile)
+  profile.onkeydown = event => {
+    if (event.key === 'Escape' && !actions.hidden) {
+      setOpen(false)
+      toggle.focus()
+    }
+  }
   if (!manage) {
     link.target = '_blank'
     link.rel = 'noopener'
@@ -165,7 +197,7 @@ async function dashboard(user, notice = '') {
     }
     const register = node('div')
     const expenses = node('div')
-    main.append(link, filters, register, expenses)
+    main.append(filters, register, expenses)
     let visible = new Map()
     const panels = financePanels({ data, api, node, input, select, field, t, afterSave: refreshFinance })
     async function refreshFinance() {
@@ -200,7 +232,6 @@ async function dashboard(user, notice = '') {
   }
   link.onclick = event => { event.preventDefault(); location.hash = ''; location.reload() }
   title.textContent = t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers')
-  main.append(link)
   for (const language of document.querySelectorAll('.languages a')) language.hash = 'manage'
   function form(action, heading, fields, params = {}) {
     const block = node('section')
