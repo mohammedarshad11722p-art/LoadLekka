@@ -133,25 +133,52 @@ async function dashboard(user, notice = '') {
     const from = input('from', 'date')
     const to = input('to', 'date')
     from.required = to.required = false
-    const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply filters'))
-    filters.append(field(tractor, tractorFilter), field(t('ಆರಂಭದ ದಿನಾಂಕ (IST)','From load date (IST)'), from),
-      field(t('ಕೊನೆಯ ದಿನಾಂಕ (IST)','To load date (IST)'), to), apply)
+    const period = select('period', [
+      { id: 'all', name: t('ಎಲ್ಲಾ ದಿನಾಂಕಗಳು','All dates') },
+      { id: '1', name: t('ಇಂದು','Today') },
+      { id: '7', name: t('ಕಳೆದ 7 ದಿನಗಳು','Last 7 days') },
+      { id: '30', name: t('ಕಳೆದ 30 ದಿನಗಳು','Last 30 days') },
+      { id: 'custom', name: t('ದಿನಾಂಕ ಆಯ್ಕೆ','Custom range') }
+    ])
+    const dates = node('div')
+    dates.className = 'filter-dates'
+    dates.append(field(t('ಆರಂಭ (IST)','From (IST)'), from), field(t('ಅಂತ್ಯ (IST)','To (IST)'), to))
+    dates.hidden = true
+    period.onchange = () => { dates.hidden = period.value !== 'custom' }
+    const apply = node('button', t('ಅನ್ವಯಿಸಿ','Apply'))
+    filters.append(field(tractor, tractorFilter), field(t('ದಿನಾಂಕ (IST)','Load date (IST)'), period), apply, dates)
+    let applied = new URLSearchParams()
+    function filterParams() {
+      const params = new URLSearchParams()
+      if (tractorFilter.value) params.set('tractor', tractorFilter.value)
+      if (period.value === 'custom') {
+        if (from.value) params.set('from', from.value)
+        if (to.value) params.set('to', to.value)
+      } else if (period.value !== 'all') {
+        const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date())
+        const start = new Date(today + 'T00:00:00Z')
+        start.setUTCDate(start.getUTCDate() - Number(period.value) + 1)
+        params.set('from', start.toISOString().slice(0, 10))
+        params.set('to', today)
+      }
+      return params
+    }
     const register = node('div')
     const expenses = node('div')
     main.append(link, filters, register, expenses)
     let visible = new Map()
     const panels = financePanels({ data, api, node, input, select, field, t, afterSave: refreshFinance })
     async function refreshFinance() {
-      const report = await api('owner/finance?' + new URLSearchParams(new FormData(filters)))
+      const report = await api('owner/finance?' + applied)
       for (const load of report.loads) {
         const slot = visible.get(load.id)
         if (slot) slot.replaceChildren(panels.loadPanel(load, report.history.filter(e => e.load_id === load.id)))
       }
       expenses.replaceChildren(panels.summary(report))
     }
-    async function refresh() {
-      const params = new URLSearchParams(new FormData(filters))
+    async function refresh(params = applied) {
       const records = await api('loads/register?' + params)
+      applied = params
       visible = new Map()
       register.replaceChildren(recentLoads(records, node, t, load => {
         const block = node('div')
@@ -165,7 +192,7 @@ async function dashboard(user, notice = '') {
     filters.onsubmit = async event => {
       event.preventDefault()
       apply.disabled = true
-      try { await refresh(); status.textContent = '' } catch (e) { status.textContent = e.message }
+      try { await refresh(filterParams()); status.textContent = '' } catch (e) { status.textContent = e.message }
       finally { apply.disabled = false }
     }
     await refresh()
