@@ -65,9 +65,23 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     return form
   }
   function entryEditor(entry) {
-    const editor = node('details')
-    editor.append(node('summary', t('ತಿದ್ದುಪಡಿ ಅಥವಾ ಅಳಿಸಿ','Edit or delete')))
+    const toggle = node('button')
+    toggle.type = 'button'
+    toggle.className = 'entry-editor-toggle'
+    toggle.setAttribute('aria-label', t('ವಹಿವಾಟನ್ನು ತಿದ್ದಿ ಅಥವಾ ಅಳಿಸಿ','Edit or delete entry'))
+    toggle.setAttribute('aria-expanded', 'false')
+    const pencil = node('span', '✎')
+    pencil.setAttribute('aria-hidden', 'true')
+    toggle.append(pencil)
     const form = node('form')
+    form.className = 'entry-editor'
+    form.id = 'edit-' + entry.kind + '-' + entry.request_id
+    form.hidden = true
+    toggle.setAttribute('aria-controls', form.id)
+    toggle.onclick = () => {
+      form.hidden = !form.hidden
+      toggle.setAttribute('aria-expanded', String(!form.hidden))
+    }
     const amount = input('amount', 'number')
     amount.min = '0.01'
     amount.step = '0.01'
@@ -86,10 +100,10 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     const save = node('button', t('ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ','Save changes'))
     const remove = node('button', t('ವಹಿವಾಟನ್ನು ಅಳಿಸಿ','Delete entry'))
     remove.type = 'button'
+    remove.className = 'delete-entry'
     const status = node('p')
     status.setAttribute('role', 'status')
     form.append(save, remove, status)
-    editor.append(form)
     async function correct(kind) {
       save.disabled = remove.disabled = true
       try {
@@ -115,14 +129,21 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       const prompt = t('ಈ ವಹಿವಾಟನ್ನು ಅಳಿಸಬೇಕೇ?','Delete this entry?')
       if (confirm(prompt + ' ' + labels[entry.kind] + ' · ' + money(entry.amount))) return correct('delete_entry')
     }
-    return editor
+    return { toggle, form }
   }
   function history(entries, editable = false) {
     const list = node('ul')
+    list.className = 'transaction-list'
     for (const entry of entries) {
       const details = [entry.day, labels[entry.kind], money(entry.amount), entry.description, entry.tractor, entry.driver]
-      const item = node('li', details.filter(Boolean).join(' · '))
-      if (editable && ['receipt', 'payout', 'miscellaneous', 'dumping'].includes(entry.kind)) item.append(entryEditor(entry))
+      const item = node('li')
+      const line = node('span', details.filter(Boolean).join(' · '))
+      item.append(line)
+      if (editable && ['receipt', 'payout', 'miscellaneous', 'dumping'].includes(entry.kind)) {
+        const { toggle, form } = entryEditor(entry)
+        line.append(document.createTextNode(' '), toggle)
+        item.append(form)
+      }
       list.append(item)
     }
     return list
@@ -213,22 +234,28 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
   function summary({ totals, summary, loads }) {
     const { driverOutstanding, operatingExpenses, netCash } = summary
     const result = node('section')
-    result.append(node('h2', t('ನಿವ್ವಳ ನಗದು','Net cash gain') + ' · ' + money(netCash)),
+    result.className = 'finance-highlight'
+    const gain = node('p', money(netCash))
+    gain.className = 'finance-amount'
+    result.append(node('h2', t('ನಿವ್ವಳ ನಗದು','Net cash gain')), gain,
       node('p', t('ಗ್ರಾಹಕರಿಂದ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತದಿಂದ ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ ಮೊತ್ತ ಮತ್ತು ದಾಖಲಿಸಿದ ವೆಚ್ಚಗಳನ್ನು ಕಳೆಯಲಾಗಿದೆ.',
         'Customer receipts minus driver payments, fuel, miscellaneous expenses, and dumping charges.')))
     const cash = node('section')
+    cash.className = 'finance-breakdown'
     cash.append(node('h2', t('ವಹಿವಾಟಿನ ದಿನಾಂಕದ ಪ್ರಕಾರ','By transaction date')))
     for (const key of ['receipt', 'payout', 'fuel', 'miscellaneous', 'dumping']) {
       cash.append(node('p', labels[key] + ' · ' + money(totals[key])))
     }
     cash.append(node('p', t('ಒಟ್ಟು ಕಾರ್ಯಾಚರಣೆಯ ವೆಚ್ಚ','Total operating expenses') + ' · ' + money(operatingExpenses)))
     const balances = node('section')
+    balances.className = 'finance-breakdown'
     balances.append(node('h2', t('ಲೋಡ್ ದಿನಾಂಕದ ಪ್ರಕಾರ','By load date')),
       node('p', t('ಗ್ರಾಹಕರ ಶುಲ್ಕಗಳು ಮತ್ತು ಅಂತಿಮ ಮೊತ್ತಗಳು','Customer charges and settlements') + ' · ' + money(totals.charge)),
       node('p', labels.outstanding + ' · ' + money(totals.outstanding)),
       node('p', labels.overpayment + ' · ' + money(totals.overpayment)),
       node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಬೇಕಾದ ಬಾಕಿ','Driver pay outstanding') + ' · ' + money(driverOutstanding)))
     const unpaid = node('section')
+    unpaid.className = 'unpaid-loads'
     unpaid.append(node('h2', t('ಪಾವತಿ ಬಾಕಿಯಿರುವ ಲೋಡ್‌ಗಳು','Unpaid loads')))
     const unpaidLoads = loads.filter(load => load.outstanding > 0)
     if (!unpaidLoads.length) unpaid.append(node('p', t('ಪಾವತಿ ಬಾಕಿಯಿರುವ ಲೋಡ್‌ಗಳಿಲ್ಲ.','No unpaid loads match these filters.')))

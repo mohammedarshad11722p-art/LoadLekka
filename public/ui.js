@@ -7,9 +7,9 @@ export function renderView(path, language) {
   const suffix = lang === 'en' ? '?lang=en' : ''
   const views = {
     '/': {
-      title: t("ಪ್ರವೇಶ", "Sign-in"), body: `<div class="intro"><p class="eyebrow">LOADLEKKA / ${t("ಪ್ರವೇಶ", "Sign-in")}</p><h1>${t("ನಿಮ್ಮ ಲೋಡ್‌ಗಳ ಲೆಕ್ಕ.", "Your load register.")}</h1><p>${t("ಟ್ರ್ಯಾಕ್ಟರ್ ಲೋಡ್‌ಗಳು, ಪಾವತಿಗಳು ಮತ್ತು ಖರ್ಚುಗಳು ಒಂದೇ ಕಡೆ.", "Tractor loads, payments and expenses in one place.")}</p></div>
-      <section><h2>${t("ಲಾಗಿನ್ ಮಾಡಿ", "Sign in")}</h2><form id="login"><label>${t("ಬಳಕೆದಾರರ ಹೆಸರು", "Username")}<input required name="username" autocomplete="username"></label><label>${t("ಪಾಸ್‌ವರ್ಡ್", "Password")}<input required name="password" type="password" autocomplete="current-password"></label><button>${t("ಪ್ರವೇಶಿಸಿ", "Sign in")}</button></form><p role="status" id="message"></p></section>
-      <nav aria-label="Screen previews"><h2>${t("ಪೂರ್ವವೀಕ್ಷಣೆ", "Preview")}</h2><a href="/preview/driver${suffix}">${t("ಚಾಲಕರ ಪರದೆ", "Driver view")} <span>→</span></a><a href="/preview/owner${suffix}">${t("ಮಾಲೀಕರ ಪರದೆ", "Owner view")} <span>→</span></a></nav>`
+      title: t("ಪ್ರವೇಶ", "Sign-in"), body: `<div class="intro"><h1>${t("ನಿಮ್ಮ ಲೋಡ್‌ಗಳ ಲೆಕ್ಕ.", "Your load register.")}</h1><p>${t("ಟ್ರ್ಯಾಕ್ಟರ್ ಲೋಡ್‌ಗಳು, ಪಾವತಿಗಳು ಮತ್ತು ಖರ್ಚುಗಳು ಒಂದೇ ಕಡೆ.", "Tractor loads, payments and expenses in one place.")}</p></div>
+      <section class="sign-in-card"><h2>${t("ಲಾಗಿನ್ ಮಾಡಿ", "Sign in")}</h2><form id="login"><label>${t("ಬಳಕೆದಾರರ ಹೆಸರು", "Username")}<input required name="username" autocomplete="username"></label><label>${t("ಪಾಸ್‌ವರ್ಡ್", "Password")}<input required name="password" type="password" autocomplete="current-password"></label><button>${t("ಪ್ರವೇಶಿಸಿ", "Sign in")}</button></form><p role="status" id="message"></p></section>
+      <nav class="preview-links" aria-label="Screen previews"><h2>${t("ಪೂರ್ವವೀಕ್ಷಣೆ", "Preview")}</h2><a href="/preview/driver${suffix}">${t("ಚಾಲಕರ ಪರದೆ", "Driver view")} <span aria-hidden="true">↗</span></a><a href="/preview/owner${suffix}">${t("ಮಾಲೀಕರ ಪರದೆ", "Owner view")} <span aria-hidden="true">↗</span></a></nav>`
     },
     '/preview/driver': {
       title: t("ಚಾಲಕರ ಪರದೆ", "Driver view"), body: `<a class="back" href="/${suffix}">← ${t("ಪ್ರವೇಶ", "Sign-in")}</a><p class="eyebrow">${t("ಪೂರ್ವವೀಕ್ಷಣೆ / ಚಾಲಕ", "Preview / Driver")}</p><h1>${t("ನನ್ನ ಲೋಡ್‌ಗಳು", "My loads")}</h1>
@@ -26,5 +26,5 @@ export function renderView(path, language) {
   if (!Object.hasOwn(views, path)) return null
   const { title, body } = views[path]
   const masthead = `<header><a class="brand" href="/${suffix}" lang="en"><b aria-hidden="true">LL</b>LoadLekka</a><div class="languages"><a lang="kn" href="${path}?lang=kn" ${lang === 'kn' ? 'aria-current="true"' : ''}>ಕನ್ನಡ</a><a lang="en" href="${path}?lang=en" ${lang === 'en' ? 'aria-current="true"' : ''}>English</a></div></header>`
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · LoadLekka</title><style>${styles}</style></head><body>${masthead}<main>${body}</main><script type="module" src="/accounts.js"></script></body></html>`
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · LoadLekka</title><style>${styles}</style></head><body>${masthead}<main${path === '/' ? ' class="sign-in-layout"' : ''}>${body}</main><script type="module" src="/accounts.js"></script></body></html>`
 }

@@ -107,24 +107,36 @@ function reviewForm(load, presets, applyFinancePreset) {
 async function dashboard(user, notice = '') {
   const owner = user.role === 'owner'
   const data = await api(owner ? 'owner/setup' : 'driver')
-  const title = node('h1', user.name)
+  main.className = owner ? 'workspace owner-workspace' : 'workspace driver-workspace'
+  const pageHeading = node('div')
+  pageHeading.className = 'page-heading'
+  const identity = node('p', user.name)
+  const title = node('h1', owner ? t('ಲೋಡ್ ದಾಖಲೆ','Load register') : t('ನನ್ನ ಲೋಡ್‌ಗಳು','My loads'))
+  pageHeading.append(identity, title)
   const logout = node('button', t('ಹೊರಬನ್ನಿ', 'Sign out'))
+  logout.className = 'secondary-button'
   const status = node('p', notice)
   status.setAttribute('role', 'status')
   logout.onclick = async () => {
     try { await api('logout', {}); location.reload() } catch (e) { status.textContent = e.message }
   }
-  main.replaceChildren(title, logout, status)
+  status.className = 'page-status'
+  main.replaceChildren(pageHeading, logout, status)
   const tractor = t('ಟ್ರ್ಯಾಕ್ಟರ್', 'Tractor')
   const driver = t('ಚಾಲಕ', 'Driver')
   if (!owner) {
+    pageHeading.append(logout)
     if (!data.tractors.length) main.append(node('p', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿಲ್ಲ.', 'No tractor assigned yet.')))
     else {
       const choice = select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')
-      main.append(field(tractor, choice), capturePanel(choice, node, t, notice => dashboard(user, notice)))
+      const capture = capturePanel(choice, node, t, notice => dashboard(user, notice))
+      capture.className = 'capture-panel'
+      capture.prepend(node('h2', t('ಹೊಸ ಲೋಡ್','New load')), field(tractor, choice))
+      main.append(capture)
     }
     const [pay, loads] = await Promise.all([api('driver/pay'), api('loads')])
     const earnings = node('section')
+    earnings.className = 'driver-earnings'
     earnings.append(node('h2', t('ನನ್ನ ಪಾವತಿಗಳು','My pay')),
       node('p', t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(pay.due)),
       node('p', t('ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ್ದು','Total received') + ' · ' + money(pay.paid)))
@@ -145,7 +157,9 @@ async function dashboard(user, notice = '') {
   const toggle = node('button')
   toggle.type = 'button'
   toggle.className = 'profile-toggle'
-  toggle.append(node('span'))
+  const initials = node('span', Array.from(user.name.trim())[0]?.toUpperCase() || 'L')
+  initials.setAttribute('aria-hidden', 'true')
+  toggle.append(initials, node('span', t('ಖಾತೆ','Profile')))
   toggle.setAttribute('aria-expanded', 'false')
   toggle.setAttribute('aria-controls', 'owner-profile-actions')
   toggle.setAttribute('aria-label', t('ಖಾತೆ','Profile'))
@@ -198,14 +212,14 @@ async function dashboard(user, notice = '') {
   }
   if (manage || showDriverPayments || financePage || showLoadPresets) {
     const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
-    back.className = 'management-link'
+    back.className = 'back'
     back.href = location.pathname + location.search
     back.onclick = event => {
       event.preventDefault()
       location.hash = ''
       location.reload()
     }
-    title.before(back)
+    pageHeading.before(back)
   }
   if (showDriverPayments) {
     title.textContent = t('ಚಾಲಕರ ಪಾವತಿಗಳು','Driver payments')
