@@ -142,6 +142,24 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await call('driver/pay', null, one)).data.paid, 10000)
   const register = 'loads/register'
   const reviewPath = 'loads/' + recent[0].id + '/review'
+  const preset = { action: 'review_preset', name: 'Repeat sand load', customer: 'Ravi', material: 'M-Sand',
+    charge: '2000.50', driver_pay: '450' }
+  assert.equal((await call('owner/setup', preset, one)).status, 403)
+  assert.equal((await setup({ ...preset, material: '' })).status, 400)
+  assert.equal((await setup({ ...preset, driver_pay: '-1' })).status, 400)
+  assert.equal((await setup(preset)).status, 200)
+  assert.equal((await setup({ ...preset, name: 'repeat sand load', customer: 'Other' })).status, 409)
+  handler = await createAccountsHandler()
+  const { reviewPresets } = (await setup()).data
+  assert.equal(reviewPresets.length, 1)
+  assert.equal(reviewPresets[0].customer, preset.customer)
+  assert.equal(reviewPresets[0].material, preset.material)
+  assert.equal(reviewPresets[0].charge, 200050)
+  assert.equal(reviewPresets[0].driver_pay, 45000)
+  assert.equal((await setup({ action: 'review_preset', preset_id: reviewPresets[0].id, charge: '', driver_pay: '500' })).status, 200)
+  const [updatedPreset] = (await setup()).data.reviewPresets
+  assert.equal(updatedPreset.charge, null)
+  assert.equal(updatedPreset.driver_pay, 50000)
   const draft = { customer: 'Ravi', material: 'Sand', quantity: '', summary: 'Morning delivery', reviewed: true, version: 0 }
   assert.equal((await call(register, null, one)).status, 403)
   assert.equal((await call(reviewPath, draft, one)).status, 403)

@@ -53,13 +53,29 @@ function materialSelect(saved) {
   control.value = saved || ''
   return control
 }
-function reviewForm(load) {
+function reviewForm(load, presets, applyFinancePreset) {
   const form = node('form')
   const customer = input('customer')
   customer.maxLength = 200
   customer.value = load.customer || ''
+  const material = materialSelect(load.material)
+  if (presets.length) {
+    const preset = select('', presets, t('ಪೂರ್ವನಿಗದಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ','Choose a preset'))
+    preset.required = false
+    preset.onchange = () => {
+      const selected = presets.find(item => String(item.id) === preset.value)
+      if (!selected) return
+      customer.value = selected.customer
+      if (![...material.options].some(option => option.value === selected.material)) {
+        material.add(new Option(selected.material, selected.material))
+      }
+      material.value = selected.material
+      applyFinancePreset(selected)
+    }
+    form.append(field(t('ಲೋಡ್ ಪೂರ್ವನಿಗದಿ','Load preset'), preset))
+  }
   form.append(field(t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name'), customer),
-    field(t('ಸಾಮಗ್ರಿ','Material'), materialSelect(load.material)))
+    field(t('ಸಾಮಗ್ರಿ','Material'), material))
   const submit = node('button', t('ವಿವರಗಳನ್ನು ಉಳಿಸಿ','Save review'))
   const message = node('p', load.reviewed ? t('ಪರಿಶೀಲಿಸಲಾಗಿದೆ','Reviewed') : t('ಪರಿಶೀಲನೆ ಬಾಕಿ','Awaiting review'))
   message.setAttribute('role','status')
@@ -119,6 +135,7 @@ async function dashboard(user, notice = '') {
   const showDriverPayments = location.hash === '#driver-payments'
   const showFinanceSummary = location.hash === '#finance-summary'
   const showFuelExpenses = location.hash === '#fuel-expenses'
+  const showLoadPresets = location.hash === '#load-presets'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
   const languages = header.querySelector('.languages')
@@ -168,8 +185,9 @@ async function dashboard(user, notice = '') {
   }
   const financeLink = profilePageLink(t('ಹಣಕಾಸು ಸಾರಾಂಶ','Finance summary'), '#finance-summary')
   const fuelLink = profilePageLink(t('ಇಂಧನ ವೆಚ್ಚಗಳು','Fuel expenses'), '#fuel-expenses')
+  const presetsLink = profilePageLink(t('ಲೋಡ್ ಪೂರ್ವನಿಗದಿಗಳು','Load presets'), '#load-presets')
   const financePage = showFinanceSummary || showFuelExpenses
-  actions.append(languages, link, payLink, financeLink, fuelLink, logout)
+  actions.append(languages, link, payLink, financeLink, fuelLink, presetsLink, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
@@ -178,7 +196,7 @@ async function dashboard(user, notice = '') {
       toggle.focus()
     }
   }
-  if (manage || showDriverPayments || financePage) {
+  if (manage || showDriverPayments || financePage || showLoadPresets) {
     const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
     back.className = 'management-link'
     back.href = location.pathname + location.search
@@ -226,7 +244,7 @@ async function dashboard(user, notice = '') {
     await refreshPayments()
     return
   }
-  if (!manage) {
+  if (!manage && !showLoadPresets) {
     if (financePage) {
       title.textContent = (showFuelExpenses ? fuelLink : financeLink).textContent
       for (const language of languages.querySelectorAll('a')) language.hash = location.hash
@@ -279,8 +297,12 @@ async function dashboard(user, notice = '') {
     async function refreshFinance() {
       const report = await api('owner/finance?' + applied)
       for (const load of report.loads) {
-        const slot = visible.get(load.id)
-        if (slot) slot.replaceChildren(panels.loadPanel(load, report.history.filter(e => e.load_id === load.id)))
+        const view = visible.get(load.id)
+        if (view) {
+          const entries = report.history.filter(e => e.load_id === load.id)
+          view.render = () => view.slot.replaceChildren(panels.loadPanel(load, entries, view.amounts))
+          view.render()
+        }
       }
     }
     async function refresh(params = applied) {
@@ -296,8 +318,12 @@ async function dashboard(user, notice = '') {
       register.replaceChildren(recentLoads(records, node, t, load => {
         const block = node('div')
         const slot = node('div')
-        visible.set(load.id,slot)
-        block.append(reviewForm(load),slot)
+        const view = { slot }
+        visible.set(load.id, view)
+        block.append(reviewForm(load, data.reviewPresets ?? [], preset => {
+          view.amounts = { charge: preset.charge, driver_pay: preset.driver_pay }
+          view.render?.()
+        }), slot)
         return block
       }))
       await refreshFinance()
@@ -312,8 +338,8 @@ async function dashboard(user, notice = '') {
     return
   }
   link.onclick = event => { event.preventDefault(); location.hash = ''; location.reload() }
-  title.textContent = t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers')
-  for (const language of document.querySelectorAll('.languages a')) language.hash = 'manage'
+  title.textContent = showLoadPresets ? presetsLink.textContent : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers')
+  for (const language of languages.querySelectorAll('a')) language.hash = location.hash
   function form(action, heading, fields, params = {}) {
     const block = node('section')
     const el = node('form')
@@ -329,6 +355,42 @@ async function dashboard(user, notice = '') {
     }
     block.append(el)
     main.append(block)
+  }
+  if (showLoadPresets) {
+    const name = input('name')
+    name.maxLength = 80
+    const customer = input('customer')
+    customer.maxLength = 200
+    const charge = input('charge', 'number')
+    const driverPay = input('driver_pay', 'number')
+    for (const amount of [charge, driverPay]) {
+      amount.required = false
+      amount.min = '0'
+      amount.step = '0.01'
+    }
+    form('review_preset', t('ಪೂರ್ವನಿಗದಿಯನ್ನು ಉಳಿಸಿ','Save preset'), [
+      field(t('ಪೂರ್ವನಿಗದಿಯ ಹೆಸರು','Preset name'), name),
+      field(t('ಗ್ರಾಹಕರ ಹೆಸರು','Customer name'), customer),
+      field(t('ಸಾಮಗ್ರಿ','Material'), materialSelect()),
+      field(t('ಒಪ್ಪಿದ ಮೊತ್ತ (₹, ಐಚ್ಛಿಕ)','Agreed charge (₹, optional)'), charge),
+      field(t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ (₹, ಐಚ್ಛಿಕ)','Agreed driver pay (₹, optional)'), driverPay)
+    ])
+    if (data.reviewPresets?.length) {
+      main.append(node('h2', t('ಉಳಿಸಿದ ಪೂರ್ವನಿಗದಿಗಳು','Saved presets')))
+      for (const preset of data.reviewPresets) {
+        const savedCharge = charge.cloneNode()
+        const savedPay = driverPay.cloneNode()
+        savedCharge.value = preset.charge == null ? '' : (preset.charge / 100).toFixed(2)
+        savedPay.value = preset.driver_pay == null ? '' : (preset.driver_pay / 100).toFixed(2)
+        form('review_preset', t('ಮೊತ್ತಗಳನ್ನು ನವೀಕರಿಸಿ','Update amounts'), [
+          node('h3', preset.name),
+          node('p', [preset.customer, preset.material].join(' · ')),
+          field(t('ಒಪ್ಪಿದ ಮೊತ್ತ (₹, ಐಚ್ಛಿಕ)','Agreed charge (₹, optional)'), savedCharge),
+          field(t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ (₹, ಐಚ್ಛಿಕ)','Agreed driver pay (₹, optional)'), savedPay)
+        ], { preset_id: preset.id })
+      }
+    }
+    return
   }
   form('tractor', t('ಟ್ರ್ಯಾಕ್ಟರ್ ಸೇರಿಸಿ','Add tractor'), [field(tractor, input('name'))])
   if (data.tractors.length) form('rename', t('ಹೆಸರು ಬದಲಿಸಿ','Rename tractor'), [
