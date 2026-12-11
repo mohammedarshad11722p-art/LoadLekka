@@ -4,7 +4,9 @@ const localTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia
 
 export function recentLoads(records, node, t, reviewForm) {
   const list = node('section')
-  list.append(node('h2', reviewForm ? t('ಲೋಡ್ ದಾಖಲೆ','Load register') : t('ಇತ್ತೀಚಿನ ಲೋಡ್‌ಗಳು','Recent loads')))
+  list.className = 'load-list'
+  if (reviewForm) list.setAttribute('aria-label', t('ಲೋಡ್ ದಾಖಲೆ','Load register'))
+  else list.append(node('h2', t('ಇತ್ತೀಚಿನ ಲೋಡ್‌ಗಳು','Recent loads')))
   if (!records.length) list.append(node('p', t('ಇನ್ನೂ ಲೋಡ್‌ಗಳಿಲ್ಲ.','No loads yet.')))
   const today = istDay.format(new Date())
   for (const load of records) {
@@ -15,9 +17,14 @@ export function recentLoads(records, node, t, reviewForm) {
         ? (load.reviewed ? 'reviewed' : 'pending')
         : 'past'
     }
-    details.append(node('h3', '#' + load.id + ' · ' + load.tractor),
-      node('p', t('ಚಾಲಕ','Driver') + ' · ' + load.driver),
-      node('p', t('ಫೋಟೋ ತೆಗೆದ ಸಮಯ','Captured') + ' · ' + localTime(load.captured_at)))
+    const evidence = node('div')
+    evidence.className = 'load-evidence'
+    const heading = node('div')
+    heading.className = 'load-heading'
+    heading.append(node('h3', '#' + load.id + ' · ' + load.tractor),
+      node('p', t('ಚಾಲಕ','Driver') + ' · ' + load.driver))
+    details.append(heading)
+    evidence.append(node('p', t('ಫೋಟೋ ತೆಗೆದ ಸಮಯ','Captured') + ' · ' + localTime(load.captured_at)))
     const img = node('img')
     img.loading = 'lazy'
     img.alt = t('ಮುದ್ರಿತ ಲೋಡ್ ಫೋಟೋ','Stamped load photo')
@@ -27,10 +34,8 @@ export function recentLoads(records, node, t, reviewForm) {
     audio.preload = 'none'
     audio.src = '/api/loads/' + load.id + '/audio'
     const photoStamp = node('figure')
-    photoStamp.style.cssText = 'position:relative;display:table;max-width:100%;margin:10px 0'
-    img.style.margin = '0'
+    photoStamp.className = 'load-photo'
     const photoAddress = node('figcaption')
-    photoAddress.style.cssText = 'position:absolute;inset:auto 0 0;padding:6px 10px;background:#171717;color:white;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere'
     photoAddress.hidden = true
     const stampText = node('div')
     photoAddress.append(stampText)
@@ -39,17 +44,22 @@ export function recentLoads(records, node, t, reviewForm) {
       photoAddress.style.minHeight = Math.min(100, stampHeight / img.naturalHeight * 100) + '%'
     })
     photoStamp.append(img, photoAddress)
-    details.append(photoStamp, loadLocation(load, node, t, photoAddress, stampText),
+    evidence.append(photoStamp, loadLocation(load, node, t, photoAddress, stampText),
       node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
     if (Object.hasOwn(load, 'driver_pay')) {
-      details.append(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
+      evidence.append(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
         t('ಈ ಲೋಡ್‌ಗೆ ನಿಗದಿತ ಮೊತ್ತ','Agreed pay for this load') + ' · ' + money(load.driver_pay)),
         node('p', t('ಪಾವತಿಸಿದ್ದು','Paid') + ' · ' + money(load.driver_paid)))
       if (load.driver_pay !== null) {
-        details.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
+        evidence.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
       }
     }
-    if (reviewForm) details.append(reviewForm(load))
+    details.append(evidence)
+    if (reviewForm) {
+      const work = reviewForm(load)
+      work.className = 'load-work'
+      details.append(work)
+    }
     list.append(details)
   }
   return list
