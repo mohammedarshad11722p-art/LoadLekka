@@ -64,32 +64,92 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     }
     return form
   }
-  function history(entries) {
+  function entryEditor(entry) {
+    const editor = node('details')
+    editor.append(node('summary', t('ತಿದ್ದುಪಡಿ ಅಥವಾ ಅಳಿಸಿ','Edit or delete')))
+    const form = node('form')
+    const amount = input('amount', 'number')
+    amount.min = '0.01'
+    amount.step = '0.01'
+    amount.value = (entry.amount / 100).toFixed(2)
+    const day = input('day', 'date')
+    day.value = entry.day
+    form.append(field(t('ಮೊತ್ತ (₹)','Amount (₹)'), amount),
+      field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'), day))
+    if (entry.kind === 'miscellaneous') {
+      const description = node('textarea')
+      description.name = 'description'
+      description.maxLength = 500
+      description.value = entry.description ?? ''
+      form.append(field(t('ವಿವರಣೆ (ಐಚ್ಛಿಕ)','Description (optional)'), description))
+    }
+    const save = node('button', t('ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ','Save changes'))
+    const remove = node('button', t('ವಹಿವಾಟನ್ನು ಅಳಿಸಿ','Delete entry'))
+    remove.type = 'button'
+    const status = node('p')
+    status.setAttribute('role', 'status')
+    form.append(save, remove, status)
+    editor.append(form)
+    async function correct(kind) {
+      save.disabled = remove.disabled = true
+      try {
+        await api('owner/finance', { ...Object.fromEntries(new FormData(form)), kind,
+          entry_kind: entry.kind, load: entry.load_id, request_id: entry.request_id,
+          previous_amount: entry.amount, previous_day: entry.day, previous_description: entry.description })
+      } catch (error) {
+        status.textContent = error.message
+        save.disabled = remove.disabled = false
+        return
+      }
+      try {
+        await afterSave()
+      } catch {
+        status.textContent = t('ಬದಲಾವಣೆ ಉಳಿಸಲಾಗಿದೆ. ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.','Change saved. Refresh to see the updated totals.')
+      }
+    }
+    form.onsubmit = event => {
+      event.preventDefault()
+      return correct('edit_entry')
+    }
+    remove.onclick = () => {
+      const prompt = t('ಈ ವಹಿವಾಟನ್ನು ಅಳಿಸಬೇಕೇ?','Delete this entry?')
+      if (confirm(prompt + ' ' + labels[entry.kind] + ' · ' + money(entry.amount))) return correct('delete_entry')
+    }
+    return editor
+  }
+  function history(entries, editable = false) {
     const list = node('ul')
     for (const entry of entries) {
       const details = [entry.day, labels[entry.kind], money(entry.amount), entry.description, entry.tractor, entry.driver]
-      list.append(node('li', details.filter(Boolean).join(' · ')))
+      const item = node('li', details.filter(Boolean).join(' · '))
+      if (editable && ['receipt', 'payout', 'miscellaneous', 'dumping'].includes(entry.kind)) item.append(entryEditor(entry))
+      list.append(item)
     }
     return list
   }
   function loadPanel(load, entries, presetAmounts) {
     const panel = node('section')
-    panel.append(node('h3', t('ಲೋಡ್ ಹಣಕಾಸು','Load finances')))
+    panel.className = 'load-finances'
     const state = load.charge === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Charge not set') : load.overpayment ? labels.overpayment : !load.outstanding ? t('ಪಾವತಿಸಲಾಗಿದೆ','Paid') : load.received ? t('ಭಾಗಶಃ ಪಾವತಿ','Part paid') : t('ಪಾವತಿ ಬಾಕಿ','Unpaid')
-    panel.append(node('p', state))
+    const balance = node('div')
+    balance.className = 'balance-grid'
+    balance.append(node('p', state))
     for (const key of ['charge','received','outstanding','overpayment']) {
-      if (load[key] !== null) panel.append(node('p', (key === 'received' ? labels.receipt : labels[key]) + ' · ' + money(load[key])))
+      if (load[key] !== null) balance.append(node('p', (key === 'received' ? labels.receipt : labels[key]) + ' · ' + money(load[key])))
     }
-    if (load.settled) panel.append(node('p', t('ಅಂತಿಮವಾಗಿ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Final settled amount') + ' · ' + money(load.final_charge)))
+    if (load.settled) balance.append(node('p', t('ಅಂತಿಮವಾಗಿ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Final settled amount') + ' · ' + money(load.final_charge)))
     const kinds = ['charge','driver_pay','miscellaneous','dumping']
     if (load.settled) kinds.shift()
-    panel.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
+    balance.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
       t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
-      history(entries),entryForm(kinds,load,presetAmounts))
-    panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)), panel.querySelector('ul'))
+      node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)))
     if (load.driver_pay !== null && load.driver_paid > load.driver_pay) {
-      panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
-        money(load.driver_paid - load.driver_pay)), panel.querySelector('ul'))
+      balance.append(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
+        money(load.driver_paid - load.driver_pay)))
+    }
+    panel.append(balance, entryForm(kinds, load, presetAmounts))
+    if (entries.length) {
+      panel.append(node('h4', t('ವಹಿವಾಟುಗಳು', 'Transactions')), history(entries, true))
     }
     return panel
   }
@@ -182,6 +242,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       unpaid.append(card)
     }
     const panel = node('div')
+    panel.className = 'finance-summary'
     panel.append(result, cash, balances, unpaid)
     return panel
   }
