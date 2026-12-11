@@ -52,6 +52,11 @@ export function recentLoads(records, node, t, reviewForm) {
       pay.className = 'load-driver-pay'
       evidence.append(pay)
     }
+    if (load.customer_payment) {
+      const payment = node('section')
+      payment.className = 'load-customer-payment'
+      evidence.append(payment)
+    }
     details.append(evidence)
     if (!reviewForm) updateDriverLoad(details, load, node, t)
     if (reviewForm) {
@@ -67,6 +72,8 @@ export function recentLoads(records, node, t, reviewForm) {
 export function updateDriverLoad(card, load, node, t) {
   card.querySelector('.load-heading h3').textContent = '#' + load.id + ' · ' + load.tractor
   card.querySelector('.load-heading p').textContent = t('ಚಾಲಕ','Driver') + ' · ' + load.driver
+  const customer = card.querySelector('.load-customer-payment')
+  if (customer) renderCustomerPayment(customer, load.customer_payment, node, t)
   const pay = card.querySelector('.load-driver-pay')
   if (!pay) return
   pay.replaceChildren(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
@@ -74,6 +81,34 @@ export function updateDriverLoad(card, load, node, t) {
     node('p', t('ಪಾವತಿಸಿದ್ದು','Paid') + ' · ' + money(load.driver_paid)))
   if (load.driver_pay !== null) {
     pay.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
+  }
+}
+
+function renderCustomerPayment(panel, payment, node, t) {
+  let status = 'unpaid'
+  if (payment.settled) status = 'settled'
+  else if (payment.charge === null) status = 'unset'
+  else if (payment.overpayment > 0) status = 'overpaid'
+  else if (payment.outstanding === 0) status = 'paid'
+  else if (payment.received > 0) status = 'partial'
+  const labels = {
+    unpaid: t('ಪಾವತಿ ಬಾಕಿ','Unpaid'),
+    settled: t('ಇತ್ಯರ್ಥವಾಗಿದೆ','Settled'),
+    unset: t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Charge not set'),
+    overpaid: t('ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Overpaid'),
+    paid: t('ಪೂರ್ಣವಾಗಿ ಪಾವತಿಸಲಾಗಿದೆ','Paid in full'),
+    partial: t('ಭಾಗಶಃ ಪಾವತಿ','Part paid')
+  }
+
+  panel.dataset.paymentStatus = status
+  panel.replaceChildren(node('h4', t('ಗ್ರಾಹಕರ ಪಾವತಿ','Customer payment')), node('p', labels[status]))
+  if (payment.charge !== null) panel.append(node('p', t('ಒಪ್ಪಿದ ಮೊತ್ತ','Agreed charge') + ' · ' + money(payment.charge)))
+  panel.append(node('p', t('ಗ್ರಾಹಕರು ಪಾವತಿಸಿದ್ದು','Customer paid') + ' · ' + money(payment.received)))
+  if (payment.outstanding !== null) {
+    panel.append(node('p', t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer balance due') + ' · ' + money(payment.outstanding)))
+  }
+  if (payment.settled) {
+    panel.append(node('p', t('ಅಂತಿಮ ಮೊತ್ತ','Final settled amount') + ' · ' + money(payment.final_charge)))
   }
 }
 

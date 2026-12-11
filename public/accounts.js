@@ -173,6 +173,9 @@ async function dashboard(user, notice = '') {
           loads.forEach((load, index) => {
             const previous = records[index]
             if (load.driver_pay !== previous.driver_pay || load.driver_paid !== previous.driver_paid ||
+              load.customer_payment?.charge !== previous.customer_payment?.charge ||
+              load.customer_payment?.received !== previous.customer_payment?.received ||
+              load.customer_payment?.settled !== previous.customer_payment?.settled ||
               load.tractor !== previous.tractor || load.driver !== previous.driver) updateDriverLoad(cards[index], load, node, t)
           })
         }

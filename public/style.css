@@ -186,6 +186,12 @@ summary { width: fit-content; min-height: 44px; padding: 10px 12px; border-radiu
 .load-heading h3 { margin-bottom: 3px; font-size: 1.18rem; }
 .load-heading p, .load-evidence > p { margin: 0 0 6px; color: var(--muted); font-size: .9rem; }
 .load-evidence, .load-work { min-width: 0; }
+.load-customer-payment { margin: 12px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--payment-bg, var(--canvas)); }
+.load-customer-payment:is([data-payment-status="paid"], [data-payment-status="settled"], [data-payment-status="overpaid"]) { --payment-bg: #e3f4e9; --payment-ink: #14553e; }
+.load-customer-payment[data-payment-status="unpaid"] { --payment-bg: #fce8e5; --payment-ink: #852b23; }
+.load-customer-payment[data-payment-status="partial"] { --payment-bg: #fff0d4; --payment-ink: #744503; }
+.load-customer-payment p { margin: 4px 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.load-customer-payment h4 + p { font-weight: 700; color: var(--payment-ink, var(--muted)); }
 .load-work > form { margin: 0; }
 .review-footer { padding-top: 9px; border-top: 1px solid var(--line); }
 .review-save-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
