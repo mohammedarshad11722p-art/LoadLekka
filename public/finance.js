@@ -9,9 +9,14 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     miscellaneous: t('ಇತರೆ ವೆಚ್ಚ','Miscellaneous amount'), dumping: t('ತ್ಯಾಜ್ಯ ವಿಲೇವಾರಿ ಶುಲ್ಕ','Dumping charges'),
     outstanding: t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer outstanding'), overpayment: t('ಗ್ರಾಹಕರ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Customer overpayment')
   }
-  function entryForm(kinds, load) {
+  function entryForm(kinds, load, presetAmounts) {
     const form = node('form')
-    const kind = select('kind', kinds.map(id => ({id,name:labels[id]})))
+    const kind = select('kind', kinds.map(id => {
+      const value = presetAmounts?.[id]
+      return { id, name: value == null ? labels[id] : labels[id] + ' · ' + money(value) }
+    }))
+    const prefilledKind = kinds.find(id => presetAmounts?.[id] != null)
+    if (prefilledKind) kind.value = prefilledKind
     const amount = input('amount','number')
     amount.step = '0.01'
     const day = input('day','date')
@@ -35,6 +40,10 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       dateField.hidden = day.disabled = setsAmount
       amount.min = setsAmount ? '0' : '0.01'
       descriptionField.hidden = description.disabled = kind.value !== 'miscellaneous'
+      if (presetAmounts) {
+        const value = presetAmounts[kind.value]
+        amount.value = value == null ? '' : (value / 100).toFixed(2)
+      }
     }
     kind.onchange = update
     update()
@@ -43,7 +52,9 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       event.preventDefault()
       button.disabled = true
       try {
-        await api('owner/finance',{...Object.fromEntries(new FormData(form)),kind:kind.value,load:load?.id,request_id:requestId})
+        const entryKind = kind.value
+        await api('owner/finance',{...Object.fromEntries(new FormData(form)),kind:entryKind,load:load?.id,request_id:requestId})
+        if (presetAmounts) delete presetAmounts[entryKind]
         requestId = crypto.randomUUID()
         amount.value = ''
         description.value = ''
@@ -61,7 +72,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     }
     return list
   }
-  function loadPanel(load, entries) {
+  function loadPanel(load, entries, presetAmounts) {
     const panel = node('section')
     panel.append(node('h3', t('ಲೋಡ್ ಹಣಕಾಸು','Load finances')))
     const state = load.charge === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Charge not set') : load.overpayment ? labels.overpayment : !load.outstanding ? t('ಪಾವತಿಸಲಾಗಿದೆ','Paid') : load.received ? t('ಭಾಗಶಃ ಪಾವತಿ','Part paid') : t('ಪಾವತಿ ಬಾಕಿ','Unpaid')
@@ -74,7 +85,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     if (load.settled) kinds.shift()
     panel.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
       t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
-      history(entries),entryForm(kinds,load))
+      history(entries),entryForm(kinds,load,presetAmounts))
     panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)), panel.querySelector('ul'))
     if (load.driver_pay !== null && load.driver_paid > load.driver_pay) {
       panel.insertBefore(node('p', t('ಚಾಲಕರಿಗೆ ಹೆಚ್ಚುವರಿ ಪಾವತಿ','Driver overpayment') + ' · ' +
