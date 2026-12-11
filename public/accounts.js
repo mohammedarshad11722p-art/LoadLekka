@@ -1,8 +1,9 @@
 import { financePanels, money } from './finance.js'
-import { capturePanel, istDay, recentLoads } from './capture.js'
+import { capturePanel, istDay, recentLoads, updateDriverLoad } from './capture.js'
 const login = document.querySelector('#login')
 const t = (kn, en) => document.documentElement.lang === 'en' ? en : kn
 const main = document.querySelector('main')
+let stopDriverUpdates
 async function api(path, data) {
   const response = await fetch('/api/' + path, data ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
@@ -107,6 +108,7 @@ function reviewForm(load, presets, applyFinancePreset) {
 async function dashboard(user, notice = '') {
   const owner = user.role === 'owner'
   const data = await api(owner ? 'owner/setup' : 'driver')
+  stopDriverUpdates?.()
   main.className = owner ? 'workspace owner-workspace' : 'workspace driver-workspace'
   const pageHeading = node('div')
   pageHeading.className = 'page-heading'
@@ -126,21 +128,74 @@ async function dashboard(user, notice = '') {
   const driver = t('ಚಾಲಕ', 'Driver')
   if (!owner) {
     pageHeading.append(logout)
-    if (!data.tractors.length) main.append(node('p', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿಲ್ಲ.', 'No tractor assigned yet.')))
-    else {
-      const choice = select('tractor', data.tractors, data.tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')
-      const capture = capturePanel(choice, node, t, notice => dashboard(user, notice))
-      capture.className = 'capture-panel'
-      capture.prepend(node('h2', t('ಹೊಸ ಲೋಡ್','New load')), field(tractor, choice))
-      main.append(capture)
+    const choice = select('tractor', [])
+    const capture = capturePanel(choice, node, t, notice => dashboard(user, notice))
+    capture.className = 'capture-panel'
+    capture.prepend(node('h2', t('ಹೊಸ ಲೋಡ್','New load')), field(tractor, choice))
+    const unassigned = node('p', t('ಟ್ರ್ಯಾಕ್ಟರ್ ನಿಯೋಜಿಸಿಲ್ಲ.', 'No tractor assigned yet.'))
+    let tractorOptions
+    function updateTractors(tractors) {
+      if (choice.disabled) return
+      const nextOptions = JSON.stringify(tractors)
+      if (nextOptions === tractorOptions) return
+      tractorOptions = nextOptions
+      const selected = choice.value
+      const options = select('tractor', tractors, tractors.length > 1 ? t('ಆಯ್ಕೆ ಮಾಡಿ','Choose a tractor') : '')
+      choice.replaceChildren(...options.options)
+      if (tractors.some(tractor => String(tractor.id) === selected)) choice.value = selected
+      capture.hidden = !tractors.length
+      unassigned.hidden = Boolean(tractors.length)
     }
-    const [pay, loads] = await Promise.all([api('driver/pay'), api('loads')])
+    updateTractors(data.tractors)
     const earnings = node('section')
     earnings.className = 'driver-earnings'
-    earnings.append(node('h2', t('ನನ್ನ ಪಾವತಿಗಳು','My pay')),
-      node('p', t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(pay.due)),
-      node('p', t('ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ್ದು','Total received') + ' · ' + money(pay.paid)))
-    main.append(earnings, recentLoads(loads, node, t))
+    const due = node('p')
+    const paid = node('p')
+    earnings.append(node('h2', t('ನನ್ನ ಪಾವತಿಗಳು','My pay')), due, paid)
+    const register = node('div')
+    main.append(capture, unassigned, earnings, register)
+    const lifecycle = new AbortController()
+    let updating = false
+    let records = []
+    async function updateDriver() {
+      if (updating || document.hidden || lifecycle.signal.aborted) return
+      updating = true
+      try {
+        const [{ tractors }, pay, loads] = await Promise.all([api('driver'), api('driver/pay'), api('loads')])
+        if (lifecycle.signal.aborted) return
+        updateTractors(tractors)
+        due.textContent = t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(pay.due)
+        paid.textContent = t('ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ್ದು','Total received') + ' · ' + money(pay.paid)
+        if (!register.firstChild || loads.length !== records.length || loads.some((load, index) => load.id !== records[index].id)) {
+          register.replaceChildren(recentLoads(loads, node, t))
+        } else {
+          const cards = register.querySelectorAll('[data-load-id]')
+          loads.forEach((load, index) => {
+            const previous = records[index]
+            if (load.driver_pay !== previous.driver_pay || load.driver_paid !== previous.driver_paid ||
+              load.tractor !== previous.tractor || load.driver !== previous.driver) updateDriverLoad(cards[index], load, node, t)
+          })
+        }
+        records = loads
+      } catch (error) {
+        if (!lifecycle.signal.aborted && error.status === 401) {
+          status.textContent = t('ಸೆಷನ್ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.','Your session ended. Sign in again.')
+          stopDriverUpdates()
+        }
+      } finally {
+        updating = false
+      }
+    }
+    const timer = setInterval(updateDriver, 30000)
+    stopDriverUpdates = () => {
+      lifecycle.abort()
+      clearInterval(timer)
+    }
+    const options = { signal: lifecycle.signal }
+    document.addEventListener('visibilitychange', updateDriver, options)
+    window.addEventListener('focus', updateDriver, options)
+    window.addEventListener('online', updateDriver, options)
+    await updateDriver()
     return
   }
   const manage = location.hash === '#manage'
