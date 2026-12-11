@@ -28,9 +28,11 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     description.maxLength = 500
     const descriptionField = node('div')
     descriptionField.append(field(t('ವಿವರಣೆ (ಐಚ್ಛಿಕ)','Description (optional)'), description))
+    const receiptDecision = kinds.includes('receipt') ? shortPaymentField(load, amount, () => kind.value === 'receipt') : null
     const button = node('button',t('ಉಳಿಸಿ','Save entry'))
     if (load && kinds.length > 1) form.append(field(t('ವಹಿವಾಟಿನ ಪ್ರಕಾರ','Entry type'),kind))
     form.append(field(t('ಮೊತ್ತ (₹)','Amount (₹)'),amount),dateField,descriptionField)
+    if (receiptDecision) form.append(receiptDecision.element)
     if (!load) form.append(field(t('ಟ್ರ್ಯಾಕ್ಟರ್','Tractor'), select('tractor',data.tractors)))
     const status = node('p')
     status.setAttribute('role','status')
@@ -44,6 +46,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
         const value = presetAmounts[kind.value]
         amount.value = value == null ? '' : (value / 100).toFixed(2)
       }
+      receiptDecision?.update()
     }
     kind.onchange = update
     update()
@@ -53,10 +56,13 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       button.disabled = true
       try {
         const entryKind = kind.value
-        await api('owner/finance',{...Object.fromEntries(new FormData(form)),kind:entryKind,load:load?.id,request_id:requestId})
+        const { short_payment, ...fields } = Object.fromEntries(new FormData(form))
+        const receipt = entryKind === 'receipt' ? receiptOptions(load, short_payment) : {}
+        await api('owner/finance',{...fields,...receipt,kind:entryKind,load:load?.id,request_id:requestId})
         if (presetAmounts) delete presetAmounts[entryKind]
         requestId = crypto.randomUUID()
         amount.value = ''
+        receiptDecision?.update()
         description.value = ''
         status.textContent = t('ಉಳಿಸಲಾಗಿದೆ','Saved')
         await afterSave()
@@ -159,8 +165,8 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       if (load[key] !== null) balance.append(node('p', (key === 'received' ? labels.receipt : labels[key]) + ' · ' + money(load[key])))
     }
     if (load.settled) balance.append(node('p', t('ಅಂತಿಮವಾಗಿ ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ','Final settled amount') + ' · ' + money(load.final_charge)))
-    const kinds = ['charge','driver_pay','miscellaneous','dumping']
-    if (load.settled) kinds.shift()
+    const kinds = ['driver_pay','miscellaneous','dumping']
+    if (!load.settled) kinds.unshift('charge', 'receipt')
     balance.append(node('p', load.driver_pay === null ? t('ಚಾಲಕರ ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Driver pay not set') :
       t('ಚಾಲಕರ ನಿಗದಿತ ಮೊತ್ತ','Agreed driver pay') + ' · ' + money(load.driver_pay)),
       node('p', t('ಚಾಲಕರಿಗೆ ಪಾವತಿಸಿದ್ದು','Driver paid') + ' · ' + money(load.driver_paid)))
@@ -179,13 +185,10 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     panel.append(node('h2',labels.fuel),entryForm(['fuel']),history(report.entries.filter(e => e.kind === 'fuel' || !e.load_id)))
     return panel
   }
-  function receiptForm(load) {
-    const form = node('form')
-    const amount = input('amount', 'number')
-    amount.min = '0.01'
-    amount.step = '0.01'
-    const day = input('day', 'date')
-    day.value = istDay.format(new Date())
+  function receiptOptions(load, decision) {
+    return { expected_outstanding: load.outstanding > 0 ? load.outstanding : null, accept_as_final: decision === 'final' }
+  }
+  function shortPaymentField(load, amount, isReceipt = () => true) {
     const keepOpen = t('ಉಳಿದ ಬಾಕಿಯನ್ನು ತೆರೆದಿಡಿ','Keep the remaining balance open')
     const acceptFinal = t('ಈ ಪಾವತಿಯನ್ನು ಅಂತಿಮವಾಗಿ ಒಪ್ಪಿಕೊಳ್ಳಿ','Accept this payment as final')
     const decision = select('short_payment', [{ id: 'open', name: keepOpen }, { id: 'final', name: acceptFinal }])
@@ -194,7 +197,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     shortPayment.append(field(t('ಒಪ್ಪಿದ ಮೊತ್ತ ಪೂರ್ತಿಯಾಗಿಲ್ಲ','Agreed amount not met'), decision), remaining)
     function updateDecision() {
       const paid = Math.round(amount.valueAsNumber * 100)
-      const isShort = paid > 0 && paid < load.outstanding
+      const isShort = isReceipt() && paid > 0 && paid < load.outstanding
       shortPayment.hidden = decision.disabled = !isShort
       if (!isShort) decision.value = 'open'
       remaining.textContent = decision.value === 'final'
@@ -204,6 +207,16 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
     amount.oninput = updateDecision
     decision.onchange = updateDecision
     updateDecision()
+    return { element: shortPayment, update: updateDecision }
+  }
+  function receiptForm(load) {
+    const form = node('form')
+    const amount = input('amount', 'number')
+    amount.min = '0.01'
+    amount.step = '0.01'
+    const day = input('day', 'date')
+    day.value = istDay.format(new Date())
+    const { element: shortPayment } = shortPaymentField(load, amount)
     const save = node('button', t('ಗ್ರಾಹಕರ ಪಾವತಿ ಉಳಿಸಿ','Record customer receipt'))
     const status = node('p')
     status.setAttribute('role', 'status')
@@ -216,7 +229,7 @@ export function financePanels({ data, api, node, input, select, field, t, afterS
       const fields = Object.fromEntries(new FormData(form))
       try {
         await api('owner/finance', { kind: 'receipt', load: load.id, amount: fields.amount, day: fields.day,
-          expected_outstanding: load.outstanding, accept_as_final: fields.short_payment === 'final', request_id: requestId })
+          ...receiptOptions(load, fields.short_payment), request_id: requestId })
       } catch (error) {
         status.textContent = error.message
         save.disabled = false
