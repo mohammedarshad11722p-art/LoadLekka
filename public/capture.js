@@ -12,6 +12,7 @@ export function recentLoads(records, node, t, reviewForm) {
   for (const load of records) {
     const details = node('article')
     details.className = 'load-record'
+    details.dataset.loadId = load.id
     if (reviewForm) {
       details.dataset.reviewStatus = load.load_day === today
         ? (load.reviewed ? 'reviewed' : 'pending')
@@ -47,14 +48,12 @@ export function recentLoads(records, node, t, reviewForm) {
     evidence.append(photoStamp, loadLocation(load, node, t, photoAddress, stampText),
       node('p', t('ಸ್ವೀಕರಿಸಿದ ಸಮಯ','Received') + ' · ' + localTime(load.received_at)), audio)
     if (Object.hasOwn(load, 'driver_pay')) {
-      evidence.append(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
-        t('ಈ ಲೋಡ್‌ಗೆ ನಿಗದಿತ ಮೊತ್ತ','Agreed pay for this load') + ' · ' + money(load.driver_pay)),
-        node('p', t('ಪಾವತಿಸಿದ್ದು','Paid') + ' · ' + money(load.driver_paid)))
-      if (load.driver_pay !== null) {
-        evidence.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
-      }
+      const pay = node('div')
+      pay.className = 'load-driver-pay'
+      evidence.append(pay)
     }
     details.append(evidence)
+    if (!reviewForm) updateDriverLoad(details, load, node, t)
     if (reviewForm) {
       const work = reviewForm(load)
       work.className = 'load-work'
@@ -63,6 +62,19 @@ export function recentLoads(records, node, t, reviewForm) {
     list.append(details)
   }
   return list
+}
+
+export function updateDriverLoad(card, load, node, t) {
+  card.querySelector('.load-heading h3').textContent = '#' + load.id + ' · ' + load.tractor
+  card.querySelector('.load-heading p').textContent = t('ಚಾಲಕ','Driver') + ' · ' + load.driver
+  const pay = card.querySelector('.load-driver-pay')
+  if (!pay) return
+  pay.replaceChildren(node('p', load.driver_pay === null ? t('ಮೊತ್ತ ನಿಗದಿಯಾಗಿಲ್ಲ','Pay not set') :
+    t('ಈ ಲೋಡ್‌ಗೆ ನಿಗದಿತ ಮೊತ್ತ','Agreed pay for this load') + ' · ' + money(load.driver_pay)),
+    node('p', t('ಪಾವತಿಸಿದ್ದು','Paid') + ' · ' + money(load.driver_paid)))
+  if (load.driver_pay !== null) {
+    pay.append(node('p', t('ಬಾಕಿ','Outstanding') + ' · ' + money(Math.max(0, load.driver_pay - load.driver_paid))))
+  }
 }
 
 function loadLocation(load, node, t, photoAddress, stampText) {
@@ -144,9 +156,16 @@ export function capturePanel(tractor, node, t, onSaved) {
     const video = node('video')
     video.muted = true
     video.playsInline = true
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
-    video.srcObject = stream
-    try { await video.play() } catch (e) { stopTracks(); throw e }
+    tractor.disabled = true
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      video.srcObject = stream
+      await video.play()
+    } catch (error) {
+      stopTracks()
+      tractor.disabled = false
+      throw error
+    }
     controls.replaceChildren(video, button(t('ಫೋಟೋ ತೆಗೆಯಿರಿ','Take photo'), async () => {
       const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight))
       canvas = node('canvas')
@@ -155,7 +174,6 @@ export function capturePanel(tractor, node, t, onSaved) {
       captured = new Date().toISOString()
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
       stopTracks()
-      tractor.disabled = true
       await locate()
     }))
   }
