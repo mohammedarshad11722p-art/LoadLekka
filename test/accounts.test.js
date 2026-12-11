@@ -66,6 +66,10 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await finance({kind:'charge', load, amount:'2000'})).status, 200)
   assert.equal((await finance(receipt)).status, 200)
   assert.equal((await finance(receipt)).status, 200)
+  assert.deepEqual((await call('loads', null, one)).data[0].customer_payment, {
+    charge: 200000, received: 50000, settled: false, final_charge: null, outstanding: 150000, overpayment: 0
+  })
+  assert.deepEqual((await call('loads', null, two)).data, [])
   for (const kind of ['fuel','payout']) {
     assert.equal((await finance({...link, load:kind === 'payout' ? load : null, kind, amount:'12.50', day:receipt.day, request_id:randomUUID()})).status, 200)
   }
@@ -214,6 +218,10 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(settledLoad.final_charge, 180000)
   assert.equal(settledLoad.received, 180000)
   assert.equal(settledLoad.outstanding, 0)
+  const driverSettled = (await call('loads', null, one)).data.find(row => row.id === settlementLoad)
+  assert.deepEqual(driverSettled.customer_payment, {
+    charge: 200000, received: 180000, settled: true, final_charge: 180000, outstanding: 0, overpayment: 0
+  })
   assert.equal(settledReport.totals.charge, 380000)
   assert.equal(settledReport.totals.receipt, 380050)
   const correction = (entry, kind, fields = {}) => ({
@@ -233,6 +241,9 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal((await finance(correction(editedReceipt, 'delete_entry'))).status, 200)
   const reopenedReport = (await finance()).data
   assert.equal(reopenedReport.loads.find(row => row.id === settlementLoad).outstanding, 150000)
+  const driverReopened = (await call('loads', null, one)).data.find(row => row.id === settlementLoad)
+  assert.equal(driverReopened.customer_payment.settled, false)
+  assert.equal(driverReopened.customer_payment.outstanding, 150000)
   assert.equal((await finance(results[0].status === 200 ? finalReceipt : competingReceipt)).status, 409)
 
   const dumping = reopenedReport.history.find(entry => entry.kind === 'dumping')
