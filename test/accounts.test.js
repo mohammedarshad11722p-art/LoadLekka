@@ -216,6 +216,37 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(settledLoad.outstanding, 0)
   assert.equal(settledReport.totals.charge, 380000)
   assert.equal(settledReport.totals.receipt, 380050)
+  const correction = (entry, kind, fields = {}) => ({
+    kind, load: entry.load_id, entry_kind: entry.kind, request_id: entry.request_id,
+    previous_amount: entry.amount, previous_day: entry.day, previous_description: entry.description, ...fields
+  })
+  const finalEntry = settledReport.history.find(entry => entry.load_id === settlementLoad && entry.amount === 130000)
+  const editReceipt = correction(finalEntry, 'edit_entry', { amount: '1200', day: finalEntry.day })
+  assert.equal((await call('owner/finance', editReceipt, one)).status, 403)
+  assert.equal((await finance({ ...editReceipt, load })).status, 409)
+  assert.equal((await finance(editReceipt)).status, 200)
+  assert.equal((await finance(editReceipt)).status, 409)
+  const editedReport = (await finance()).data
+  assert.equal(editedReport.loads.find(row => row.id === settlementLoad).final_charge, 170000)
+  assert.equal(editedReport.summary.netCash, settledReport.summary.netCash - 10000)
+  const editedReceipt = editedReport.history.find(entry => entry.request_id === finalEntry.request_id)
+  assert.equal((await finance(correction(editedReceipt, 'delete_entry'))).status, 200)
+  const reopenedReport = (await finance()).data
+  assert.equal(reopenedReport.loads.find(row => row.id === settlementLoad).outstanding, 150000)
+  assert.equal((await finance(results[0].status === 200 ? finalReceipt : competingReceipt)).status, 409)
+
+  const dumping = reopenedReport.history.find(entry => entry.kind === 'dumping')
+  assert.equal((await finance(correction(dumping, 'edit_entry', { amount: '60', day: dumping.day }))).status, 200)
+  assert.equal((await finance()).data.totals.dumping, 6000)
+  assert.equal((await finance(correction({ ...dumping, amount: 6000 }, 'delete_entry'))).status, 200)
+  assert.equal((await finance()).data.totals.dumping, 0)
+  const payout = reopenedReport.history.find(entry => entry.kind === 'payout' && entry.day <= today)
+  const driverBeforeDeletion = (await call('driver/pay', null, one)).data
+  assert.equal((await finance(correction(payout, 'delete_entry'))).status, 200)
+  const driverAfterDeletion = (await call('driver/pay', null, one)).data
+  assert.equal(driverAfterDeletion.paid, driverBeforeDeletion.paid - payout.amount)
+  assert.equal((await finance()).data.totals.payout, reopenedReport.totals.payout - payout.amount)
+  assert.deepEqual((await call(audioPath, null, owner)).data, sound)
   await setup({ action: 'unassign', ...link })
   assert.deepEqual((await call('driver', null, one)).data.tractors, [])
   await call('logout', {}, one)
