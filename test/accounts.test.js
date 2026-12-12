@@ -258,6 +258,36 @@ test('sessions and driver assignment boundaries survive reopening the database',
   assert.equal(driverAfterDeletion.paid, driverBeforeDeletion.paid - payout.amount)
   assert.equal((await finance()).data.totals.payout, reopenedReport.totals.payout - payout.amount)
   assert.deepEqual((await call(audioPath, null, owner)).data, sound)
+  const presetReview = { ...draft, customer: preset.customer, material: preset.material, preset_id: updatedPreset.id }
+  const settlementReview = 'loads/' + settlementLoad + '/review'
+  assert.equal((await call(settlementReview, { ...presetReview, customer: 'Wrong customer' }, owner)).status, 400)
+  assert.equal((await call(settlementReview, presetReview, owner)).status, 200)
+  const savedReview = (await call(register, null, owner)).data.find(row => row.id === settlementLoad)
+  assert.equal(savedReview.preset_id, updatedPreset.id)
+  form.set('requestId', randomUUID())
+  form.set('captured', '2026-01-03T20:00:00Z')
+  const newerLoad = (await call('loads', form, one)).data.id
+  assert.equal((await call('loads/' + newerLoad + '/review', presetReview, owner)).status, 200)
+  assert.equal((await finance({ kind: 'charge', load: newerLoad, amount: '1000' })).status, 200)
+
+  const batchDay = '2026-01-07'
+  const batch = { kind: 'settle_preset_customer', preset_id: updatedPreset.id, amount: '1800', day: batchDay,
+    expected_outstanding: 250000, expected_count: 2, request_id: randomUUID() }
+  assert.equal((await call('owner/preset-payments', null, one)).status, 403)
+  assert.equal((await call('owner/finance', batch, one)).status, 403)
+  assert.equal((await finance({ ...batch, amount: '2500.01' })).status, 400)
+  assert.equal((await finance({ ...batch, expected_count: 1 })).status, 409)
+  assert.equal((await finance(batch)).data.allocations, 2)
+  assert.equal((await finance(batch)).data.allocations, 2)
+  const presetReport = (await call('owner/preset-payments', null, owner)).data
+  assert.deepEqual(presetReport, [{
+    preset_id: updatedPreset.id, name: preset.name, load_count: 2, received: 230000, outstanding: 70000, unpaid_count: 1
+  }])
+  const batched = (await finance()).data.history.filter(entry => entry.day === batchDay)
+  assert.equal(batched.find(entry => entry.load_id === settlementLoad).amount, 150000)
+  assert.equal(batched.find(entry => entry.load_id === newerLoad).amount, 30000)
+  assert.deepEqual((await call('driver/pay', null, one)).data.presetPayments, presetReport)
+  assert.deepEqual((await call('driver/pay', null, two)).data.presetPayments, [])
   await setup({ action: 'unassign', ...link })
   assert.deepEqual((await call('driver', null, one)).data.tractors, [])
   await call('logout', {}, one)

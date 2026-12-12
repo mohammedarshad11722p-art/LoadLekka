@@ -60,18 +60,26 @@ function reviewForm(load, presets, applyFinancePreset) {
   customer.maxLength = 200
   customer.value = load.customer || ''
   const material = materialSelect(load.material)
+  const preset = select('preset_id', presets, t('ಪೂರ್ವನಿಗದಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ','Choose a preset'))
   if (presets.length) {
-    const preset = select('', presets, t('ಪೂರ್ವನಿಗದಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ','Choose a preset'))
     preset.required = false
+    preset.value = String(load.preset_id ?? '')
     preset.onchange = () => {
       const selected = presets.find(item => String(item.id) === preset.value)
-      if (!selected) return
+      if (!selected) { applyFinancePreset(null); return }
       customer.value = selected.customer
       if (![...material.options].some(option => option.value === selected.material)) {
         material.add(new Option(selected.material, selected.material))
       }
       material.value = selected.material
       applyFinancePreset(selected)
+    }
+    customer.oninput = () => {
+      const selected = presets.find(item => String(item.id) === preset.value)
+      if (selected && selected.customer !== customer.value.trim()) {
+        preset.value = ''
+        applyFinancePreset(null)
+      }
     }
     form.append(field(t('ಲೋಡ್ ಪೂರ್ವನಿಗದಿ','Load preset'), preset))
   }
@@ -93,7 +101,7 @@ function reviewForm(load, presets, applyFinancePreset) {
     if (!form.reportValidity()) return
     submit.disabled = true
     const data = { ...Object.fromEntries(new FormData(form)), quantity: load.quantity ?? '', summary: load.summary ?? '',
-      reviewed: true, version: load.version }
+      preset_id: Number(preset.value) || null, reviewed: true, version: load.version }
     try {
       const saved = await api('loads/' + load.id + '/review', data)
       load.version = saved.version
@@ -105,6 +113,89 @@ function reviewForm(load, presets, applyFinancePreset) {
   }
   return form
 }
+
+function presetPaymentTotals(group) {
+  return [
+    node('p', t('ಒಟ್ಟು ಲೋಡ್‌ಗಳು','Loads') + ' · ' + group.load_count),
+    node('p', t('ಪಾವತಿ ಬಾಕಿಯಿರುವ ಲೋಡ್‌ಗಳು','Unpaid loads') + ' · ' + group.unpaid_count),
+    node('p', t('ಗ್ರಾಹಕರು ಪಾವತಿಸಿದ್ದು','Customer paid') + ' · ' + money(group.received)),
+    node('p', t('ಗ್ರಾಹಕರ ಬಾಕಿ','Customer balance due') + ' · ' + money(group.outstanding))
+  ]
+}
+
+async function presetPaymentsPage(presets) {
+  const panel = node('section')
+  main.append(panel)
+  if (!presets.length) {
+    panel.append(node('p', t('ಮೊದಲು ಲೋಡ್ ಪೂರ್ವನಿಗದಿಯನ್ನು ಉಳಿಸಿ.','Save a load preset first under Profile → Load presets.')))
+    return
+  }
+  const form = node('form')
+  const controls = node('fieldset')
+  const preset = select('preset_id', presets.map(item => ({
+    id: item.id, name: item.name + ' · ' + item.customer
+  })), t('ಪೂರ್ವನಿಗದಿಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ','Choose a preset'))
+  const totals = node('div')
+  const paymentFields = node('div')
+  paymentFields.hidden = true
+  const amount = input('amount', 'number')
+  amount.min = '0.01'
+  amount.step = '0.01'
+  const day = input('day', 'date')
+  day.value = istDay.format(new Date())
+  const save = node('button', t('ಪಾವತಿ ಉಳಿಸಿ','Record payment'))
+  const status = node('p')
+  status.setAttribute('role', 'status')
+  paymentFields.append(field(t('ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ (₹)','Amount received (₹)'), amount),
+    field(t('ವಹಿವಾಟಿನ ದಿನಾಂಕ','Transaction date'), day), save)
+  controls.append(field(t('ಲೋಡ್ ಪೂರ್ವನಿಗದಿ','Load preset'), preset), totals, paymentFields)
+  form.append(controls, status)
+  panel.append(form)
+  let groups = await api('owner/preset-payments')
+  let requestId = crypto.randomUUID()
+  const selectedGroup = () => groups.find(group => group.preset_id === Number(preset.value))
+  function showBalance() {
+    const group = selectedGroup()
+    totals.replaceChildren()
+    if (group) totals.append(...presetPaymentTotals(group))
+    else if (preset.value) totals.append(node('p', t('ಈ ಪೂರ್ವನಿಗದಿಗೆ ಲೋಡ್‌ಗಳನ್ನು ಸೇರಿಸಲು ಲೋಡ್ ಪರಿಶೀಲನೆಯನ್ನು ಉಳಿಸಿ.',
+      'To link loads to this preset, select it on each load and save the review.')))
+    paymentFields.hidden = save.disabled = !group?.outstanding
+    amount.max = group ? (group.outstanding / 100).toFixed(2) : ''
+  }
+  preset.onchange = () => {
+    amount.value = ''
+    status.textContent = ''
+    showBalance()
+  }
+  showBalance()
+  form.onsubmit = async event => {
+    event.preventDefault()
+    const group = selectedGroup()
+    if (!group?.outstanding) return
+    const { amount, day } = Object.fromEntries(new FormData(form))
+    controls.disabled = true
+    try {
+      const saved = await api('owner/finance', { kind: 'settle_preset_customer', preset_id: group.preset_id, amount, day,
+        expected_outstanding: group.outstanding, expected_count: group.unpaid_count, request_id: requestId })
+      requestId = crypto.randomUUID()
+      form.elements.amount.value = ''
+      status.textContent = t('ಪಾವತಿ ಉಳಿಸಲಾಗಿದೆ','Payment saved') + ' · ' +
+        t('ಪಾವತಿ ಹಂಚಿದ ಲೋಡ್‌ಗಳು','Loads credited') + ' ' + saved.allocations
+    } catch (error) {
+      status.textContent = error.message
+      if (error.status !== 409) { controls.disabled = false; return }
+    }
+    try {
+      groups = await api('owner/preset-payments')
+      showBalance()
+      controls.disabled = false
+    } catch {
+      status.textContent += ' ' + t('ಬಾಕಿಯನ್ನು ನೋಡಲು ಪುಟವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ.','Refresh to check the updated balance.')
+    }
+  }
+}
+
 async function dashboard(user, notice = '') {
   const owner = user.role === 'owner'
   const data = await api(owner ? 'owner/setup' : 'driver')
@@ -152,11 +243,14 @@ async function dashboard(user, notice = '') {
     const due = node('p')
     const paid = node('p')
     earnings.append(node('h2', t('ನನ್ನ ಪಾವತಿಗಳು','My pay')), due, paid)
+    const presetSummary = node('section')
+    presetSummary.hidden = true
     const register = node('div')
-    main.append(capture, unassigned, earnings, register)
+    main.append(capture, unassigned, earnings, presetSummary, register)
     const lifecycle = new AbortController()
     let updating = false
     let records = []
+    let presetTotals
     async function updateDriver() {
       if (updating || document.hidden || lifecycle.signal.aborted) return
       updating = true
@@ -166,6 +260,16 @@ async function dashboard(user, notice = '') {
         updateTractors(tractors)
         due.textContent = t('ಒಟ್ಟು ಬಾಕಿ','Total outstanding') + ' · ' + money(pay.due)
         paid.textContent = t('ಒಟ್ಟು ಸ್ವೀಕರಿಸಿದ್ದು','Total received') + ' · ' + money(pay.paid)
+        const groups = pay.presetPayments ?? []
+        const totals = JSON.stringify(groups)
+        if (totals !== presetTotals) {
+          presetTotals = totals
+          presetSummary.hidden = !groups.length
+          presetSummary.replaceChildren(node('h2', t('ಪೂರ್ವನಿಗದಿ ಗ್ರಾಹಕರ ಪಾವತಿಗಳು','Customer payments by preset')))
+          for (const group of groups) {
+            presetSummary.append(node('h3', group.name), ...presetPaymentTotals(group))
+          }
+        }
         if (!register.firstChild || loads.length !== records.length || loads.some((load, index) => load.id !== records[index].id)) {
           register.replaceChildren(recentLoads(loads, node, t))
         } else {
@@ -206,6 +310,7 @@ async function dashboard(user, notice = '') {
   const showFinanceSummary = location.hash === '#finance-summary'
   const showFuelExpenses = location.hash === '#fuel-expenses'
   const showLoadPresets = location.hash === '#load-presets'
+  const showPresetPayments = location.hash === '#preset-payments'
   const link = node('a', manage ? t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads') : t('ಟ್ರ್ಯಾಕ್ಟರ್ ಮತ್ತು ಚಾಲಕರ ನಿರ್ವಹಣೆ','Manage tractors and drivers'))
   const header = document.querySelector('header')
   const languages = header.querySelector('.languages')
@@ -258,8 +363,9 @@ async function dashboard(user, notice = '') {
   const financeLink = profilePageLink(t('ಹಣಕಾಸು ಸಾರಾಂಶ','Finance summary'), '#finance-summary')
   const fuelLink = profilePageLink(t('ಇಂಧನ ವೆಚ್ಚಗಳು','Fuel expenses'), '#fuel-expenses')
   const presetsLink = profilePageLink(t('ಲೋಡ್ ಪೂರ್ವನಿಗದಿಗಳು','Load presets'), '#load-presets')
+  const presetPaymentsLink = profilePageLink(t('ಪೂರ್ವನಿಗದಿ ಪಾವತಿಗಳು','Preset payments'), '#preset-payments')
   const financePage = showFinanceSummary || showFuelExpenses
-  actions.append(languages, link, payLink, financeLink, fuelLink, presetsLink, logout)
+  actions.append(languages, link, payLink, financeLink, fuelLink, presetsLink, presetPaymentsLink, logout)
   profile.append(toggle, actions)
   header.append(profile)
   profile.onkeydown = event => {
@@ -268,7 +374,7 @@ async function dashboard(user, notice = '') {
       toggle.focus()
     }
   }
-  if (manage || showDriverPayments || financePage || showLoadPresets) {
+  if (manage || showDriverPayments || financePage || showLoadPresets || showPresetPayments) {
     const back = node('a', '← ' + t('ಲೋಡ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ','Back to loads'))
     back.className = 'back'
     back.href = location.pathname + location.search
@@ -278,6 +384,12 @@ async function dashboard(user, notice = '') {
       location.reload()
     }
     pageHeading.before(back)
+  }
+  if (showPresetPayments) {
+    title.textContent = presetPaymentsLink.textContent
+    for (const language of languages.querySelectorAll('a')) language.hash = 'preset-payments'
+    await presetPaymentsPage(data.reviewPresets ?? [])
+    return
   }
   if (showDriverPayments) {
     title.textContent = t('ಚಾಲಕರ ಪಾವತಿಗಳು','Driver payments')
@@ -393,7 +505,7 @@ async function dashboard(user, notice = '') {
         const view = { slot }
         visible.set(load.id, view)
         block.append(reviewForm(load, data.reviewPresets ?? [], preset => {
-          view.amounts = { charge: preset.charge, driver_pay: preset.driver_pay }
+          view.amounts = preset ? { charge: preset.charge, driver_pay: preset.driver_pay } : undefined
           view.render?.()
         }), slot)
         return block
